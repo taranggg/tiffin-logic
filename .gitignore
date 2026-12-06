@@ -1,0 +1,37 @@
+# ---- Secrets: env files, keys, credentials ----
+.env
+.env.*
+!.env.example
+*.env
+.db-password
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+credentials.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+.npmrc
+
+# ---- Local backups / archives (may contain secrets) ----
+*.tgz
+*.tar.gz
+*.zip
+*backup*/
+
+# ---- Tooling / build output ----
+node_modules/
+.expo/
+dist/
+web-build/
+coverage/
+*.tsbuildinfo
+*.log
+.DS_Store
+
+# ---- Claude Code local settings ----
+.claude/settings.local.json

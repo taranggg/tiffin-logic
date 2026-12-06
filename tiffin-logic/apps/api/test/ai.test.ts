@@ -91,6 +91,16 @@ describe('AI: intent parser (no model configured)', () => {
     expect(after.validation.all_meals_cookable).toBe(true);
   });
 
+  it('“got a rice cooker” adds the rice cooker, not a pressure cooker', async () => {
+    const { ai, plan } = await makeStack();
+    const before = (plan as unknown as { input: PlannerInput }).input.appliances;
+    const turn = await ai.chat(user, plan.id, 'we just got a rice cooker');
+    const after = turn.plan as { input: PlannerInput };
+
+    expect(after.input.appliances).toContain('rice_cooker');
+    expect(after.input.appliances.includes('pressure_cooker')).toBe(before.includes('pressure_cooker'));
+  });
+
   it('“no pressure cooker” removes one appliance and keeps the rest usable', async () => {
     const { ai, plan } = await makeStack();
     const turn = await ai.chat(user, plan.id, 'no pressure cooker any more');

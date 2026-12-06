@@ -52,14 +52,18 @@ export const GOAL_LABEL: Record<string, string> = {
 };
 
 export const APPLIANCE_LABEL: Record<string, string> = {
-  stove: 'Gas stove',
+  stove: 'Gas stove / induction',
   pressure_cooker: 'Pressure cooker',
   microwave: 'Microwave',
   airfryer: 'Air fryer',
-  oven: 'Oven',
+  oven: 'Oven / OTG',
   mixer: 'Mixer / grinder',
   toaster: 'Toaster',
   kettle: 'Electric kettle',
+  rice_cooker: 'Rice cooker',
+  sandwich_maker: 'Sandwich maker / grill',
+  idli_steamer: 'Idli steamer',
+  wet_grinder: 'Wet grinder',
 };
 
 /** Tight labels for the recipe meta strip, where two words won't fit. */
@@ -72,6 +76,10 @@ export const SHORT_APPLIANCE: Record<string, string> = {
   mixer: 'Mixer',
   toaster: 'Toaster',
   kettle: 'Kettle',
+  rice_cooker: 'Rice cooker',
+  sandwich_maker: 'Grill',
+  idli_steamer: 'Steamer',
+  wet_grinder: 'Grinder',
 };
 
 /** 'south_indian' → 'South Indian' */
@@ -123,8 +131,9 @@ export const DIET_SHORT: Record<string, string> = {
   vegan: 'Vegan',
 };
 
-/** 7 → "1 week", 14 → "2 weeks", 5 → "5 days". */
+/** 7 → "1 week", 14 → "2 weeks", 30 → "1 month", 5 → "5 days". */
 export function daysLabel(days: number): string {
+  if (days === 30) return '1 month';
   if (days > 0 && days % 7 === 0) {
     const weeks = days / 7;
     return `${weeks} ${weeks === 1 ? 'week' : 'weeks'}`;

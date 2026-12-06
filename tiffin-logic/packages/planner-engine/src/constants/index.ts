@@ -29,6 +29,10 @@ export const ALL_APPLIANCES: Appliance[] = [
   'mixer',
   'toaster',
   'kettle',
+  'rice_cooker',
+  'sandwich_maker',
+  'idli_steamer',
+  'wet_grinder',
 ];
 
 export const APPLIANCE_LABELS: Record<Appliance, string> = {
@@ -40,6 +44,10 @@ export const APPLIANCE_LABELS: Record<Appliance, string> = {
   mixer: 'Mixer',
   toaster: 'Toaster',
   kettle: 'Kettle',
+  rice_cooker: 'Rice cooker',
+  sandwich_maker: 'Sandwich maker / grill',
+  idli_steamer: 'Idli steamer',
+  wet_grinder: 'Wet grinder',
 };
 
 export const SLOT_LABELS: Record<MealSlot, string> = {

@@ -16,6 +16,8 @@ describe('format', () => {
     expect(daysLabel(5)).toBe('5 days');
     expect(daysLabel(7)).toBe('1 week');
     expect(daysLabel(14)).toBe('2 weeks');
+    expect(daysLabel(15)).toBe('15 days');
+    expect(daysLabel(30)).toBe('1 month');
   });
   it('labels people', () => {
     expect(peopleLabel(1)).toBe('1 Adult');

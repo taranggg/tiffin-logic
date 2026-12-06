@@ -38,7 +38,7 @@ Rules you must follow:
 - recipe_id MUST appear in the SHORTLIST for that slot. Never invent a dish or an id.
 - Never write prices, rupee amounts, calories, grams or nutrition numbers anywhere in "reply". The app adds real figures itself.
 - "reply" is one short, warm sentence (max 20 words), no lists, no markdown.
-- appliances are ids: stove, pressure_cooker, microwave, airfryer, oven, mixer, toaster, kettle.
+- appliances are ids: stove, pressure_cooker, microwave, airfryer, oven, mixer, toaster, kettle, rice_cooker, sandwich_maker, idli_steamer, wet_grinder.
 - diet is one of: veg, egg, nonveg, jain, vegan. Users saying "no onion/garlic" mean jain.
 - If the request cannot be expressed safely, use kind "none" and say what you can change instead.`;
 

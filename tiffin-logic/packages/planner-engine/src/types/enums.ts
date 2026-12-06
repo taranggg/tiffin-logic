@@ -15,7 +15,11 @@ export type Appliance =
   | 'oven'
   | 'mixer'
   | 'toaster'
-  | 'kettle';
+  | 'kettle'
+  | 'rice_cooker'
+  | 'sandwich_maker'
+  | 'idli_steamer'
+  | 'wet_grinder';
 
 export type Cuisine =
   | 'north_indian'

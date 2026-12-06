@@ -50,6 +50,10 @@ const APPLIANCES: Appliance[] = [
   'mixer',
   'toaster',
   'kettle',
+  'rice_cooker',
+  'sandwich_maker',
+  'idli_steamer',
+  'wet_grinder',
 ];
 
 const rupees = (amount: number): string => `₹${Math.round(amount).toLocaleString('en-IN')}`;

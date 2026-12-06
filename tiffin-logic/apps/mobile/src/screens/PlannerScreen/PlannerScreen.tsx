@@ -2,13 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Diet, Goal, PlanInput, Slot } from '../../api';
 import { useApp, useAuth } from '../../providers';
-import { Banner, BrushLabel, Chip, FieldRow, InlineError, IconButton, MascotSays, type Mood, PrimaryButton, ProgressBar, Screen, Stepper, Tap } from '../../components';
+import { Banner, BrushLabel, IdliStand, WetGrinder, Chip, FieldRow, InlineError, IconButton, MascotSays, type Mood, PrimaryButton, ProgressBar, Screen, Stepper, Tap } from '../../components';
 import { useShake, useVoice } from '../../hooks';
 import { DIET_SHORT, GOAL_LABEL, daysLabel, peopleLabel, rupees } from '../../utils';
 import { haptic } from '../../services';
 import { DIET_HI, GOAL_HI, useT, type Key } from '../../i18n';
 import { parseSpokenRupees, LIMITS, QUESTIONS, budgetTightness, firstInvalidStep, hasErrors, parseRupees, perMealPreview, questionIndex, stepErrors, validatePlanner, type FieldErrors, type PlannerDraft, type Question } from '../../logic';
-import { ArrowLeft, Barbell, BowlFood, CalendarBlank, Check, Coffee, Cookie, CookingPot, Egg, Fire, Flame, ForkKnife, Heart, Leaf, Lightning, Moon, Oven, Plant, Scales, Sun, Target, Users, Wind, Microphone, Bread, Timer } from '../../constants';
+import { ArrowLeft, Barbell, BowlFood, BowlSteam, Hamburger, CalendarBlank, Check, Coffee, Cookie, CookingPot, Egg, Fire, Flame, ForkKnife, Heart, Leaf, Lightning, Moon, Oven, Plant, Scales, Sliders, Sun, Target, Users, Wind, Microphone, Bread, Timer } from '../../constants';
 import { colors, font, icon as iconSize, radius, space, type } from '../../theme';
 
 const NATIVE = Platform.OS !== 'web';
@@ -16,7 +16,21 @@ const NATIVE = Platform.OS !== 'web';
 const DIETS: Diet[] = ['veg', 'egg', 'nonveg', 'jain', 'vegan'];
 const GOALS: Goal[] = ['balanced', 'high_protein', 'weight_loss', 'muscle_gain', 'diabetic_friendly'];
 const SLOTS: Slot[] = ['breakfast', 'lunch', 'evening_snack', 'dinner'];
-const APPLIANCES = ['stove', 'pressure_cooker', 'microwave', 'mixer', 'airfryer', 'kettle', 'toaster', 'oven'];
+/** Ordered roughly by how common they are in Indian kitchens, so the usual ones come first. */
+const APPLIANCES = [
+  'stove',
+  'pressure_cooker',
+  'mixer',
+  'microwave',
+  'rice_cooker',
+  'kettle',
+  'toaster',
+  'sandwich_maker',
+  'idli_steamer',
+  'wet_grinder',
+  'airfryer',
+  'oven',
+];
 const QUICK_BUDGETS = [500, 750, 1000, 1500, 2500];
 
 const SLOT_ICON: Record<Slot, (on: boolean) => React.ReactNode> = {
@@ -35,9 +49,21 @@ const APPLIANCE_ICON: Record<string, (on: boolean) => React.ReactNode> = {
   kettle: (on) => <Coffee size={24} color={on ? colors.tealDark : colors.red} weight="duotone" />,
   toaster: (on) => <Bread size={24} color={on ? colors.tealDark : colors.red} weight="duotone" />,
   oven: (on) => <Oven size={24} color={on ? colors.tealDark : colors.red} weight="duotone" />,
+  rice_cooker: (on) => <BowlSteam size={24} color={on ? colors.tealDark : colors.red} weight="duotone" />,
+  sandwich_maker: (on) => <Hamburger size={24} color={on ? colors.tealDark : colors.red} weight="duotone" />,
+  idli_steamer: (on) => <IdliStand size={24} color={on ? colors.tealDark : colors.red} weight="duotone" />,
+  wet_grinder: (on) => <WetGrinder size={24} color={on ? colors.tealDark : colors.red} weight="duotone" />,
 };
 
-const DAY_CHOICES: { days: 3 | 5 | 7 | 14; badge?: boolean }[] = [{ days: 3 }, { days: 5 }, { days: 7, badge: true }, { days: 14 }];
+const DAY_CHOICES: { days: 3 | 5 | 7 | 14 | 15 | 30; badge?: boolean }[] = [
+  { days: 3 },
+  { days: 5 },
+  { days: 7, badge: true },
+  { days: 14 },
+  { days: 15 },
+  { days: 30 },
+];
+const isPresetDays = (n: number) => DAY_CHOICES.some((d) => d.days === n);
 
 const DIET_ICON: Record<Diet, React.ReactNode> = {
   veg: <Leaf size={22} color={colors.leaf} weight="duotone" />,
@@ -70,7 +96,7 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
   const { t, lang, display } = useT();
   const dietName = (d: Diet) => (lang === 'hi' ? DIET_HI[d] : DIET_SHORT[d]);
   const goalName = (g: Goal) => (lang === 'hi' ? GOAL_HI[g] : GOAL_LABEL[g]);
-  const daysName = (n: number) => (lang === 'hi' ? (n === 7 ? '1 हफ़्ता' : n === 14 ? '2 हफ़्ते' : `${n} दिन`) : daysLabel(n));
+  const daysName = (n: number) => (lang === 'hi' ? (n === 7 ? '1 हफ़्ता' : n === 14 ? '2 हफ़्ते' : n === 30 ? '1 महीना' : `${n} दिन`) : daysLabel(n));
   const peopleName = (a: number, c: number) => (lang === 'hi' ? `${a} बड़े${c ? `, ${c} बच्चे` : ''}` : peopleLabel(a, c));
   const [step, setStep] = useState(() => questionIndex(initialStep));
   // Opened at a single question (from Profile or the review): finish back on the review.
@@ -91,6 +117,8 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
     diet: draft?.diet ?? 'veg',
     goal: draft?.goal ?? 'balanced',
   }));
+  // Custom length: open when chosen, or when the saved plan's length isn't one of the presets.
+  const [customDays, setCustomDays] = useState(() => !isPresetDays(draft?.duration_days ?? 7));
   const set = <K extends keyof PlannerDraft>(key: K, value: PlannerDraft[K]) => setForm((f) => ({ ...f, [key]: value }));
   const toggleIn = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
@@ -330,16 +358,31 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
               {DAY_CHOICES.map((d) => (
                 <Tile
                   key={d.days}
-                  on={form.days === d.days}
-                  onPress={() => pickAndGo(() => set('days', d.days))}
+                  on={!customDays && form.days === d.days}
+                  onPress={() =>
+                    pickAndGo(() => {
+                      setCustomDays(false);
+                      set('days', d.days);
+                    })
+                  }
                   title={daysName(d.days)}
                   line={t(`days.${d.days}`)}
                   badge={d.badge ? t('days.popular') : undefined}
-                  icon={<CalendarBlank size={24} color={form.days === d.days ? colors.tealDark : colors.red} weight="duotone" />}
+                  icon={<CalendarBlank size={24} color={!customDays && form.days === d.days ? colors.tealDark : colors.red} weight="duotone" />}
                   role="radio"
                   testID={`days-${d.days}`}
                 />
               ))}
+              <CustomDays
+                on={customDays}
+                days={form.days}
+                onPick={() => setCustomDays(true)}
+                onChange={(n) => set('days', n)}
+                title={t('days.custom')}
+                line={t('days.custom.line')}
+                countLabel={t('days.custom.count')}
+                summary={daysName(form.days)}
+              />
             </View>
           ) : null}
 
@@ -521,6 +564,62 @@ function Tile({
   );
 }
 
+/**
+ * The "Custom" choice: a full-width card that opens a day counter in place.
+ * Picking it doesn't move on, so there's time to set the number; Next continues.
+ */
+function CustomDays({
+  on,
+  days,
+  onPick,
+  onChange,
+  title,
+  line,
+  countLabel,
+  summary,
+}: {
+  on: boolean;
+  days: number;
+  onPick: () => void;
+  onChange: (n: number) => void;
+  title: string;
+  line: string;
+  countLabel: string;
+  summary: string;
+}) {
+  return (
+    <View style={[styles.tile, styles.custom, on && styles.tileOn]}>
+      <Tap
+        onPress={() => {
+          haptic.select();
+          onPick();
+        }}
+        scaleTo={0.98}
+        accessibilityRole="radio"
+        accessibilityState={{ checked: on, selected: on }}
+        accessibilityLabel={`${title}. ${line}`}
+        style={styles.customHead}
+        testID="days-custom"
+      >
+        <View style={[styles.tileIcon, on && { backgroundColor: colors.white }]}>
+          <Sliders size={24} color={on ? colors.tealDark : colors.red} weight="duotone" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.tileTitle}>{on ? `${title} · ${summary}` : title}</Text>
+          <Text style={styles.tileLine}>{line}</Text>
+        </View>
+        <View style={[styles.radio, on && styles.radioOn]}>{on ? <Check size={12} color={colors.white} weight="bold" /> : null}</View>
+      </Tap>
+      {on ? (
+        <View style={styles.customCount}>
+          <Text style={styles.counterLabel}>{countLabel}</Text>
+          <Stepper value={days} onChange={onChange} min={LIMITS.daysMin} max={LIMITS.daysMax} label="days" />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function OptionRow({ icon, title, line, on, onPress, testID }: { icon: React.ReactNode; title: string; line: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
     <Tap
@@ -590,6 +689,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   tileCompact: { minHeight: 92 },
+  custom: { flexBasis: '100%', minHeight: 0 },
+  customHead: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  customCount: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.md, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.line },
   tileOn: { borderColor: colors.teal, backgroundColor: colors.tealMist },
   tileHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: space.sm },
   tileIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.redMist, alignItems: 'center', justifyContent: 'center' },

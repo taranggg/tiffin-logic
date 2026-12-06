@@ -32,7 +32,15 @@ function dietAllowsWord(diet: Diet, word: string): boolean {
   return diet === 'nonveg';
 }
 
+/**
+ * Specific names come first: "rice cooker" and "wet grinder" contain the
+ * generic "cooker" and "grinder", and are claimed before those are checked.
+ */
 const APPLIANCE_WORDS: Array<{ appliance: Appliance; words: string[] }> = [
+  { appliance: 'rice_cooker', words: ['rice cooker', 'electric cooker'] },
+  { appliance: 'wet_grinder', words: ['wet grinder', 'idli grinder', 'dosa grinder'] },
+  { appliance: 'idli_steamer', words: ['idli steamer', 'idli maker', 'idli stand', 'steamer'] },
+  { appliance: 'sandwich_maker', words: ['sandwich maker', 'sandwich toaster', 'grill sandwich', 'griller'] },
   { appliance: 'stove', words: ['stove', 'gas', 'chulha', 'flame'] },
   { appliance: 'pressure_cooker', words: ['pressure cooker', 'cooker'] },
   { appliance: 'microwave', words: ['microwave', 'oven ka'] },
@@ -79,7 +87,15 @@ function has(msg: string, ...words: string[]): boolean {
 }
 
 function detectAppliances(msg: string, current: Appliance[]): { next: Appliance[]; note: string } | null {
-  const named = APPLIANCE_WORDS.filter(({ words }) => words.some((w) => msg.includes(w)));
+  // Each phrase is consumed once matched, so "rice cooker" doesn't also read as "cooker".
+  let rest = msg;
+  const named: typeof APPLIANCE_WORDS = [];
+  for (const entry of APPLIANCE_WORDS) {
+    const hit = entry.words.find((w) => rest.includes(w));
+    if (!hit) continue;
+    named.push(entry);
+    rest = rest.split(hit).join(' ');
+  }
   if (named.length === 0) return null;
 
   // "only a stove" / "sirf gas" — replace the kitchen with just that.

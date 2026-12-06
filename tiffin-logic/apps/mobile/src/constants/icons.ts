@@ -59,6 +59,7 @@ export { XIcon as X } from 'phosphor-react-native/src/icons/X';
 export { ArrowCounterClockwiseIcon as ArrowCounterClockwise } from 'phosphor-react-native/src/icons/ArrowCounterClockwise';
 export { BellIcon as Bell } from 'phosphor-react-native/src/icons/Bell';
 export { BowlSteamIcon as BowlSteam } from 'phosphor-react-native/src/icons/BowlSteam';
+export { HamburgerIcon as Hamburger } from 'phosphor-react-native/src/icons/Hamburger';
 export { CalendarCheckIcon as CalendarCheck } from 'phosphor-react-native/src/icons/CalendarCheck';
 export { CaretLeftIcon as CaretLeft } from 'phosphor-react-native/src/icons/CaretLeft';
 export { CaretUpIcon as CaretUp } from 'phosphor-react-native/src/icons/CaretUp';

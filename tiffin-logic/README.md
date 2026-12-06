@@ -32,12 +32,13 @@ text (spec guardrail).
   `src/data/ingredients.ts`. Each price carries the shop/mandi/quoted source it
   came from; all-India Price Monitoring Cell figures were used as the baseline
   and adjusted to what Ranchi shops were charging.
-- **222 approved recipes** across breakfast / lunch / evening snack / dinner,
+- **237 approved recipes** across breakfast / lunch / evening snack / dinner,
   veg / egg / non-veg / Jain / vegan, stove / pressure cooker / microwave /
-  airfryer / mixer / toaster / kettle — `src/data/recipes.ts`.
-  Slots: 70 breakfast · 95 lunch · 76 evening snack · 101 dinner (a dish can
-  serve more than one slot). Diets: 111 veg · 38 vegan · 42 Jain · 14 egg ·
-  17 non-veg.
+  airfryer / oven / mixer / toaster / kettle / rice cooker / sandwich maker /
+  idli steamer / wet grinder — `src/data/recipes.ts`.
+  Slots: 81 breakfast · 99 lunch · 82 evening snack · 107 dinner (a dish can
+  serve more than one slot). Diets: 115 veg · 45 vegan · 44 Jain · 15 egg ·
+  18 non-veg.
 - Priced from one table, so **every rupee the app shows is engine-computed**
   (`price_per_kg × grams / 1000`, rounded to pack sizes for the shopping bill).
 

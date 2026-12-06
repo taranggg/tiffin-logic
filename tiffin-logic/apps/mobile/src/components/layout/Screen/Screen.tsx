@@ -1,6 +1,7 @@
 import React from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { BottomBar } from '../BottomBar';
+import { useTabBarSpace } from '../../navigation/TabBar';
 import { CONTENT_MAX, colors, space } from '../../../theme';
 
 export function Screen({
@@ -21,6 +22,9 @@ export function Screen({
   decor?: React.ReactNode;
   testID?: string;
 }) {
+  // Room for the floating tab bar: under the footer if there is one, else under the content.
+  const tabSpace = useTabBarSpace();
+  const bottom = footer ? undefined : tabSpace ? { paddingBottom: space.xxxl + tabSpace } : undefined;
   return (
     <KeyboardAvoidingView style={[styles.screen, style]} behavior={Platform.OS === 'ios' ? 'padding' : undefined} testID={testID}>
       {decor}
@@ -31,12 +35,12 @@ export function Screen({
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={[styles.content, contentStyle]}>{children}</View>
+          <View style={[styles.content, contentStyle, bottom]}>{children}</View>
         </ScrollView>
       ) : (
-        <View style={[styles.flex, styles.content, contentStyle]}>{children}</View>
+        <View style={[styles.flex, styles.content, contentStyle, bottom]}>{children}</View>
       )}
-      {footer ? <BottomBar>{footer}</BottomBar> : null}
+      {footer ? <BottomBar bottomSpace={tabSpace}>{footer}</BottomBar> : null}
     </KeyboardAvoidingView>
   );
 }

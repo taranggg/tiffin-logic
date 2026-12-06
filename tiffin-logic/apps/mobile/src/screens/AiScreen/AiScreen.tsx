@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api, type AiTurn } from '../../api';
 import { useApp, useAuth, useBusy, useFeedback } from '../../providers';
-import { Above, Avatar, BotAvatar, BrushShape, Sparkle, Empty, ErrorNote, Pan, Tomato, PrimaryButton, Tap } from '../../components';
+import { Above, Avatar, BotAvatar, BrushShape, Sparkle, Empty, ErrorNote, Pan, Tomato, PrimaryButton, Tap, TextLink, Mascot, useTabBarSpace } from '../../components';
 import { WEB_INPUT_RESET, colors, font, radius, space, type } from '../../theme';
 import { displayName, rupees } from '../../utils';
 import { ArrowRight, Barbell, Basket, ChatCircleDots, Check, Coins, Leaf, Lightning, Lock, Microphone, PaperPlaneTilt, X } from '../../constants';
 import { LIMITS, validateChat } from '../../logic';
-import { useVoice } from '../../hooks';
+import { useReducedMotion, useVoice } from '../../hooks';
+
+const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
 interface Turn {
   id: string;
@@ -39,6 +41,10 @@ const clock = (d: Date) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minu
 export function AiScreen() {
   const { plan, setPlan, go } = useApp();
   const { user } = useAuth();
+  const tabSpace = useTabBarSpace();
+  // Signed out: the chat sits behind a dark scrim with the sign-in card on top. "Maybe later" lets you look around.
+  const [gateDismissed, setGateDismissed] = useState(false);
+  const gateOpen = !user && !gateDismissed;
   const { notify } = useFeedback();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [message, setMessage] = useState('');
@@ -157,22 +163,19 @@ export function AiScreen() {
           </View>
         </View>
 
-        <ScrollView ref={scrollRef as never} contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView
+          ref={scrollRef as never}
+          // Signed out: the thread is a preview — dimmed and not tappable.
+          style={!user ? styles.locked : undefined}
+          pointerEvents={user ? 'auto' : 'none'}
+          importantForAccessibility={user ? 'auto' : 'no-hide-descendants'}
+          contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {/* Opening message — what the plan costs right now */}
           <AiBubble at={openedAt}>
             This plan is <Text style={styles.bold}>{rupees(plan.budget.total_eaten_cost_inr)}</Text> for {plan.meals.length} meals
             {plan.budget.fits_budget ? `, with ${rupees(plan.budget.money_left_inr)} to spare.` : `, ${rupees(Math.abs(plan.budget.gap_inr))} over budget.`} Tell me what to change and I will re-plan it for you.
           </AiBubble>
 
-          {!user ? (
-            <View style={styles.lockCard}>
-              <View style={styles.lockRow}>
-                <Lock size={20} color={colors.ink} weight="bold" />
-                <Text style={styles.lockText}>Sign in to chat. Changes are counted per account, and your current plan stays as it is.</Text>
-              </View>
-              <PrimaryButton title="Sign in to chat" onPress={() => go({ name: 'signin', reason: 'chat' })} compact testID="chat-signin" />
-            </View>
-          ) : null}
 
 
           {turns.map((turn) =>
@@ -237,8 +240,22 @@ export function AiScreen() {
           ) : null}
         </ScrollView>
 
-        {/* Composer */}
-        <View style={styles.composerWrap}>
+        {/* Composer — or, signed out, the one thing you can do here. */}
+        {!user ? (
+          <View style={[styles.signBar, tabSpace ? { paddingBottom: tabSpace - 4 } : null]}>
+            <View style={styles.signBarText}>
+              <View style={styles.signBarIcon}>
+                <Lock size={18} color={colors.tealDark} weight="bold" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.signBarTitle}>Chat is for members</Text>
+                <Text style={styles.signBarSub}>Sign in to change your plan by chatting.</Text>
+              </View>
+            </View>
+            <PrimaryButton title="Sign in to chat" onPress={() => go({ name: 'signin', reason: 'chat' })} compact testID="chat-signin-bar" style={{ alignSelf: 'stretch' }} />
+          </View>
+        ) : (
+        <View style={[styles.composerWrap, tabSpace ? { paddingBottom: tabSpace - 8 } : null]}>
           <Tomato size={42} style={styles.tomato} />
           <View style={{ flex: 1 }}>
             <View style={[styles.composer, !!inputError && { borderColor: colors.red }]}>
@@ -279,8 +296,59 @@ export function AiScreen() {
             <PaperPlaneTilt size={22} color={colors.white} weight="fill" />
           </Tap>
         </View>
+        )}
       </View>
+      {gateOpen ? <SignInGate onSignIn={() => go({ name: 'signin', reason: 'chat' })} onLater={() => setGateDismissed(true)} /> : null}
     </KeyboardAvoidingView>
+  );
+}
+
+/** Dark scrim over the chat, and the sign-in card rising out of it. */
+function SignInGate({ onSignIn, onLater }: { onSignIn: () => void; onLater: () => void }) {
+  const reduced = useReducedMotion();
+  const v = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  useEffect(() => {
+    if (reduced) return;
+    Animated.timing(v, { toValue: 1, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [v, reduced]);
+  const later = () => {
+    if (reduced) return onLater();
+    Animated.timing(v, { toValue: 0, duration: 180, easing: Easing.in(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start(onLater);
+  };
+  return (
+    <View style={StyleSheet.absoluteFill} testID="chat-gate">
+      <Animated.View style={[styles.scrim, { opacity: v }]} />
+      <View style={styles.gateCenter} pointerEvents="box-none">
+        <Animated.View
+          accessibilityViewIsModal
+          style={[
+            styles.gateCard,
+            {
+              opacity: v,
+              transform: [
+                { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) },
+                { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) },
+              ],
+            },
+          ]}
+        >
+          <View style={styles.gateArt}>
+            <View style={styles.gatePlate} />
+            <Mascot mood="wave" size={74} />
+          </View>
+          <View style={styles.gateLock}>
+            <Lock size={14} color={colors.tealDark} weight="bold" />
+            <Text style={styles.gateLockText}>Members only</Text>
+          </View>
+          <Text style={styles.gateTitle} accessibilityRole="header">
+            Chat with Tiffin Buddy
+          </Text>
+          <Text style={styles.gateBody}>Ask for cheaper meals, more protein or less cooking, and I re-plan your week. Sign in so your changes are saved to your account.</Text>
+          <PrimaryButton title="Sign in to chat" onPress={onSignIn} testID="chat-signin" style={{ alignSelf: 'stretch', marginTop: space.lg }} />
+          <TextLink title="Maybe later" onPress={later} testID="chat-later" />
+        </Animated.View>
+      </View>
+    </View>
   );
 }
 
@@ -348,9 +416,41 @@ const styles = StyleSheet.create({
   bold: { fontFamily: font.bodyBold },
   time: { fontFamily: font.body, fontSize: 11, color: colors.inkFaint, marginTop: 2, alignSelf: 'flex-end' },
 
-  lockCard: { backgroundColor: colors.paperWarm, borderRadius: radius.md, padding: space.md, gap: space.md },
-  lockRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  lockText: { flex: 1, ...type.small },
+  scrim: { ...FILL, backgroundColor: 'rgba(1, 22, 39, 0.62)' },
+  gateCenter: { ...FILL, alignItems: 'center', justifyContent: 'center', padding: space.gutter, paddingBottom: space.gutter + 60 },
+  gateCard: {
+    width: '100%',
+    maxWidth: 400,
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg + 6,
+    paddingHorizontal: space.xl,
+    paddingTop: space.xl,
+    paddingBottom: space.md,
+    boxShadow: '0px 24px 48px rgba(1, 22, 39, 0.35)',
+  },
+  gateArt: { width: 104, height: 96, alignItems: 'center', justifyContent: 'flex-end' },
+  gatePlate: { position: 'absolute', bottom: 4, width: 96, height: 96, borderRadius: 48, backgroundColor: colors.amberSoft },
+  gateLock: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.tealMist, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, marginTop: space.sm },
+  gateLockText: { fontFamily: font.bodyBold, fontSize: 12, color: colors.tealDark, letterSpacing: 0.3 },
+  gateTitle: { ...type.h2, fontSize: 24, textAlign: 'center' },
+  gateBody: { ...type.body, textAlign: 'center' },
+
+  locked: { opacity: 0.35 },
+  signBar: {
+    gap: space.md,
+    paddingHorizontal: space.gutter,
+    paddingTop: space.lg,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.lg + 4,
+    borderTopRightRadius: radius.lg + 4,
+    boxShadow: '0px -8px 24px rgba(1, 22, 39, 0.10)',
+  },
+  signBarText: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  signBarIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.tealMist, alignItems: 'center', justifyContent: 'center' },
+  signBarTitle: { fontFamily: font.bodyBold, fontSize: 16, color: colors.ink },
+  signBarSub: { ...type.small },
 
   impact: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14, marginLeft: 20 },
   impactRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

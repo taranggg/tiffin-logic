@@ -19,7 +19,11 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "Tiffin Logic",
+      "shortName": "Tiffin Logic",
+      "themeColor": "#FDFFFC",
+      "backgroundColor": "#FDFFFC"
     },
     "plugins": [
       "expo-font",

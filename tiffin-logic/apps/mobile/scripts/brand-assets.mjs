@@ -126,12 +126,26 @@ const ASSETS = {
     </g>`),
   // Splash: Buddy on the amber plate, transparent around it (the splash background is Porcelain).
   'splash-icon.png': svg(`${plate(512, 512, 300)}${sparkle(170, 170, 4.6, C.amber, -6)}${placeMascot(512, 500, 600, 's')}`),
-  'favicon.png': svg(`${redField}${plate(512, 530, 360)}${placeMascot(512, 520, 780, 'w')}`, 48),
 };
 
-const SIZES = { 'favicon.png': 48 };
+/** Browser-tab art: at 16–32 px the full body is a speck, so crop in on Buddy's face. */
+const tabArt = (id) => `
+  <defs><clipPath id="${id}-sq"><rect width="1024" height="1024" rx="230"/></clipPath></defs>
+  <g clip-path="url(#${id}-sq)">${redField}${plate(512, 560, 430)}${placeMascot(512, 800, 1500, id)}</g>`;
+const fullIcon = ASSETS['icon.png'];
+
+/** Web: favicons, home-screen icons and the PWA manifest icons, served from public/. */
+const WEB = {
+  'assets/favicon.png': [svg(tabArt('w')), 48], // Expo turns this into favicon.ico
+  'public/favicon-32.png': [svg(tabArt('w')), 32],
+  'public/favicon.svg': [svg(tabArt('w')), 0], // written as-is, scales to any tab size
+  'public/apple-touch-icon.png': [fullIcon, 180],
+  'public/icon-192.png': [fullIcon, 192],
+  'public/icon-512.png': [fullIcon, 512],
+};
 
 await mkdir(out('brand'), { recursive: true });
+await mkdir(join(root, 'public'), { recursive: true });
 // Falls back to any Chromium already in Playwright's cache if this version's build isn't installed.
 async function launch() {
   try {
@@ -154,12 +168,21 @@ async function launch() {
 }
 const browser = await launch();
 const page = await browser.newPage({ deviceScaleFactor: 1 });
-for (const [file, source] of Object.entries(ASSETS)) {
-  const size = SIZES[file] ?? 1024;
-  await writeFile(out(join('brand', file.replace('.png', '.svg'))), source);
+async function render(source, size, path) {
+  // Draw at the target size so small icons are rasterised from vector, not downscaled.
+  const sized = source.replace(/width="\d+" height="\d+"/, `width="${size}" height="${size}"`);
   await page.setViewportSize({ width: size, height: size });
-  await page.setContent(`<html><body style="margin:0;background:transparent">${source}</body></html>`);
-  await page.locator('svg').screenshot({ path: out(file), omitBackground: true });
+  await page.setContent(`<html><body style="margin:0;background:transparent">${sized}</body></html>`);
+  await page.locator('svg').screenshot({ path, omitBackground: true });
+}
+for (const [file, source] of Object.entries(ASSETS)) {
+  await writeFile(out(join('brand', file.replace('.png', '.svg'))), source);
+  await render(source, 1024, out(file));
+  console.log('wrote', file);
+}
+for (const [file, [source, size]] of Object.entries(WEB)) {
+  if (size === 0) await writeFile(join(root, file), source);
+  else await render(source, size, join(root, file));
   console.log('wrote', file);
 }
 await browser.close();

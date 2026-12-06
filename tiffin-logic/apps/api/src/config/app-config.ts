@@ -5,30 +5,37 @@ import { resolve } from 'node:path';
  * Load apps/api/.env before anything reads process.env.
  * Uses Node's built-in loadEnvFile (Node 20.12+): no dotenv dependency, and
  * real environment variables always win over the file.
+ *
+ * Called from main.ts only — never at import time — so test suites that build
+ * the AppModule directly stay hermetic and never pick up a developer's live
+ * Supabase project or AI key (`npm run test:live` is the deliberate opt-in).
+ * `TIFFIN_SKIP_DOTENV=1` disables it, e.g. in containers that inject env vars.
  */
-const envFile = resolve(process.cwd(), '.env');
-if (existsSync(envFile) && typeof process.loadEnvFile === 'function') {
-  process.loadEnvFile(envFile);
+export function loadDotEnv(cwd: string = process.cwd()): void {
+  if (process.env.TIFFIN_SKIP_DOTENV === '1') return;
+  const envFile = resolve(cwd, '.env');
+  if (existsSync(envFile) && typeof process.loadEnvFile === 'function') {
+    process.loadEnvFile(envFile);
+  }
 }
 
-/**
- * Environment config. Kept tiny on purpose: one place that decides whether the
- * API runs on in-memory storage or a real Supabase project.
- *
- * Rule: both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be present.
- * If only one is set we refuse to boot — a half-configured API that silently
- * falls back to memory would lose user plans, which is worse than not starting.
- */
 /** DI token so services can take config without a module-level singleton. */
 export const APP_CONFIG = Symbol('APP_CONFIG');
 
 export interface AppConfig {
+  env: 'development' | 'production' | 'test';
   port: number;
+  /** Allowed browser origins. `true` = reflect any origin (development only). */
+  corsOrigins: string[] | true;
+  /** Express JSON body limit. Large enough for a fridge photo, small enough to stop abuse. */
+  bodyLimit: string;
+  /** Global per-IP rate limit; auth and AI routes have stricter limits of their own. */
+  rateLimit: { ttlMs: number; limit: number };
   supabase: { url: string; serviceRoleKey: string } | null;
   /**
    * MVP signup behaviour. When true, users are created pre-confirmed via the
    * Supabase Admin API (no SMTP needed). Flip to false once real email delivery
-   * exists — see SupabaseAuthService.signUp().
+   * exists — see AuthService.signUp().
    */
   allowUnverifiedSignup: boolean;
   /**
@@ -45,7 +52,44 @@ export interface AppConfig {
   } | null;
 }
 
+export class ConfigError extends Error {
+  constructor(message: string) {
+    super(`Invalid configuration: ${message}`);
+    this.name = 'ConfigError';
+  }
+}
+
+function positiveInt(raw: string | undefined, fallback: number, name: string): number {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n <= 0) throw new ConfigError(`${name} must be a positive integer (got "${raw}")`);
+  return n;
+}
+
+function httpUrl(raw: string, name: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new ConfigError(`${name} is not a valid URL`);
+  }
+  const local = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  if (parsed.protocol !== 'https:' && !(local && parsed.protocol === 'http:')) {
+    throw new ConfigError(`${name} must use https (http is only allowed for localhost)`);
+  }
+  return raw.replace(/\/+$/, '');
+}
+
+/**
+ * Environment config. One place that decides how the API runs.
+ *
+ * Rule: both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be present, or
+ * neither. If only one is set we refuse to boot — a half-configured API that
+ * silently falls back to memory would lose user plans, which is worse than not
+ * starting.
+ */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const nodeEnv = env.NODE_ENV === 'production' ? 'production' : env.NODE_ENV === 'test' ? 'test' : 'development';
   const url = env.SUPABASE_URL?.trim();
   const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
 
@@ -56,18 +100,30 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     );
   }
 
+  const origins = (env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   const aiKey = env.AI_API_KEY?.trim();
 
   return {
-    port: Number(env.PORT ?? 3001),
-    supabase: url && key ? { url, serviceRoleKey: key } : null,
+    env: nodeEnv,
+    port: positiveInt(env.PORT, 3001, 'PORT'),
+    corsOrigins: origins.length > 0 ? origins : true,
+    bodyLimit: env.BODY_LIMIT?.trim() || '2mb',
+    rateLimit: {
+      ttlMs: positiveInt(env.RATE_LIMIT_TTL_MS, 60_000, 'RATE_LIMIT_TTL_MS'),
+      limit: positiveInt(env.RATE_LIMIT_MAX, 120, 'RATE_LIMIT_MAX'),
+    },
+    supabase: url && key ? { url: httpUrl(url, 'SUPABASE_URL'), serviceRoleKey: key } : null,
     allowUnverifiedSignup: (env.AUTH_ALLOW_UNVERIFIED_SIGNUP ?? 'true') !== 'false',
     ai: aiKey
       ? {
           apiKey: aiKey,
-          baseUrl: (env.AI_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/$/, ''),
-          model: env.AI_MODEL ?? 'gpt-4o-mini',
-          dailyLimit: Number(env.AI_DAILY_LIMIT ?? 40),
+          baseUrl: httpUrl(env.AI_BASE_URL?.trim() || 'https://api.openai.com/v1', 'AI_BASE_URL'),
+          model: env.AI_MODEL?.trim() || 'gpt-4o-mini',
+          dailyLimit: positiveInt(env.AI_DAILY_LIMIT, 40, 'AI_DAILY_LIMIT'),
         }
       : null,
   };

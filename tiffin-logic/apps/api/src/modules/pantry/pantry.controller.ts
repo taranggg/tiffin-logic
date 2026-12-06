@@ -1,6 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, UseGuards } from '@nestjs/common';
-import type { AuthUser } from '../auth/supabase-auth.service.js';
-import { CurrentUser, RequireAuthGuard } from '../auth/auth.guard.js';
+import { CurrentUser, RequireAuthGuard, type AuthUser } from '../auth/index.js';
 import { PantryService } from './pantry.service.js';
 import { ParsePantryDto, ReplacePantryDto } from './dto/pantry.dto.js';
 

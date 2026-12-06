@@ -1,11 +1,9 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import type { PlannerInput } from '@tiffin-logic/planner-engine';
-import { InMemoryHouseholdsRepository } from '../src/households/in-memory-households.repository.js';
-import { HouseholdsService } from '../src/households/households.service.js';
-import { InMemoryPlansRepository } from '../src/plans/in-memory-plans.repository.js';
-import { PlansService } from '../src/plans/plans.service.js';
-import type { AuthUser } from '../src/auth/supabase-auth.service.js';
+import { HouseholdsService, InMemoryHouseholdsRepository } from '../src/modules/households/index.js';
+import { InMemoryPlansRepository, PlansService } from '../src/modules/plans/index.js';
+import type { AuthUser } from '../src/modules/auth/index.js';
 
 const INPUT: PlannerInput = {
   budget_inr: 1000,

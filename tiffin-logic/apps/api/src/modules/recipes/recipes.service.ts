@@ -5,9 +5,9 @@ import {
   RECIPE_MAP,
   recipeCostPerPersonInr,
   recipeNutritionPerServing,
-  type MealSlot,
   type Recipe,
 } from '@tiffin-logic/planner-engine';
+import type { ListRecipesQuery } from './dto/list-recipes.query.js';
 
 /** List view: a recipe plus the numbers a picker needs (cost, protein). */
 export interface RecipeSummary extends Recipe {
@@ -39,12 +39,12 @@ export class RecipesService {
    * Used by the swap picker and browse lists, so every item carries its cost:
    * the app must never calculate a price itself (spec: engine owns the maths).
    */
-  findAll(query: { diet?: string; slot?: string; appliance?: string }): RecipeSummary[] {
+  findAll(query: ListRecipesQuery = {}): RecipeSummary[] {
     return RECIPES.filter((r) => {
       if (r.status !== 'approved') return false;
       if (query.diet && r.diet !== query.diet) return false;
-      if (query.slot && !r.meal_type.includes(query.slot as MealSlot)) return false;
-      if (query.appliance && !r.appliances.includes(query.appliance as never)) return false;
+      if (query.slot && !r.meal_type.includes(query.slot)) return false;
+      if (query.appliance && !r.appliances.includes(query.appliance)) return false;
       return true;
     }).map((r) => this.summarise(r));
   }
@@ -52,7 +52,8 @@ export class RecipesService {
   /** GET /recipes/:id — recipe page data: ingredients with prices, cost, nutrition. */
   findOne(id: string): RecipeDetail {
     const recipe = RECIPE_MAP[id];
-    if (!recipe) throw new NotFoundException(`Recipe not found: ${id}`);
+    // Drafts and hidden recipes are admin-only: they must not be reachable by id either.
+    if (!recipe || recipe.status !== 'approved') throw new NotFoundException(`Recipe not found: ${id}`);
     return {
       ...this.summarise(recipe),
       ingredient_details: recipe.ingredients.map((ri) => ({

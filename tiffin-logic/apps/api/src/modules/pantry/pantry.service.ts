@@ -1,8 +1,8 @@
-import { BadGatewayException, BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { INGREDIENT_MAP } from '@tiffin-logic/planner-engine';
-import { DEFAULT_PANTRY_GRAMS, matchPantry } from '../ai/pantry.js';
-import { PANTRY_REPOSITORY, type PantryItem, type PantryRepository } from './pantry.repository.js';
 import type { ReplacePantryDto } from './dto/pantry.dto.js';
+import { matchPantry } from './pantry-matcher.js';
+import { PANTRY_REPOSITORY, type PantryItem, type PantryRepository } from './repositories/pantry.repository.js';
 
 /** What the app renders: the raw grams plus the names it needs to label a row. */
 export interface PantryRow {
@@ -15,6 +15,8 @@ export interface PantryRow {
 
 @Injectable()
 export class PantryService {
+  private readonly logger = new Logger(PantryService.name);
+
   constructor(@Inject(PANTRY_REPOSITORY) private readonly repo: PantryRepository) {}
 
   async list(userId: string): Promise<PantryRow[]> {
@@ -22,7 +24,9 @@ export class PantryService {
       const items = await this.repo.list(userId);
       return items.map((item) => this.decorate(item)).filter((row): row is PantryRow => row !== null);
     } catch (error) {
-      throw new BadGatewayException(`Could not read your pantry: ${(error as Error).message}`);
+      // The cause goes to the log; the client gets a sentence, not our database's error text.
+      this.logger.error(`pantry read failed for ${userId}: ${(error as Error).message}`);
+      throw new ServiceUnavailableException('Could not read your pantry right now. Please try again.');
     }
   }
 
@@ -37,10 +41,11 @@ export class PantryService {
     const items = [...cleaned.entries()].map(([ingredient_id, qty_g]) => ({ ingredient_id, qty_g }));
     try {
       await this.repo.replace(userId, items);
-      return this.list(userId);
     } catch (error) {
-      throw new BadGatewayException(`Could not save your pantry: ${(error as Error).message}`);
+      this.logger.error(`pantry save failed for ${userId}: ${(error as Error).message}`);
+      throw new ServiceUnavailableException('Could not save your pantry right now. Please try again.');
     }
+    return this.list(userId);
   }
 
   async remove(userId: string, ingredientId: string): Promise<void> {
@@ -84,5 +89,3 @@ export class PantryService {
     };
   }
 }
-
-export { DEFAULT_PANTRY_GRAMS };

@@ -1,4 +1,4 @@
-import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsString } from 'class-validator';
+import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsString, MaxLength } from 'class-validator';
 
 /**
  * Claim guest plans (spec: guest mode, then "sign up and keep your plan").
@@ -12,5 +12,6 @@ export class ClaimPlansDto {
   @ArrayNotEmpty()
   @ArrayMaxSize(20)
   @IsString({ each: true })
+  @MaxLength(64, { each: true })
   plan_ids!: string[];
 }

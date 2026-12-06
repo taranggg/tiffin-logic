@@ -1,7 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-import { InMemoryPantryRepository } from '../src/pantry/in-memory-pantry.repository.js';
-import { PantryService } from '../src/pantry/pantry.service.js';
+import { InMemoryPantryRepository, PantryService } from '../src/modules/pantry/index.js';
 
 const alice = 'user-alice';
 const bob = 'user-bob';

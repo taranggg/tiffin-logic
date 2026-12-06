@@ -2,11 +2,9 @@ import { ForbiddenException, NotFoundException, UnauthorizedException } from '@n
 import type { ExecutionContext } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { buildPlan, type PlannerInput } from '@tiffin-logic/planner-engine';
-import { InMemoryPlansRepository } from '../src/plans/in-memory-plans.repository.js';
-import { PlansService } from '../src/plans/plans.service.js';
-import { OptionalAuthGuard, RequireAuthGuard, type AuthedRequest } from '../src/auth/auth.guard.js';
-import type { SupabaseAuthService } from '../src/auth/supabase-auth.service.js';
-import type { HouseholdsService } from '../src/households/households.service.js';
+import { InMemoryPlansRepository, PlansService } from '../src/modules/plans/index.js';
+import { type AuthedRequest, OptionalAuthGuard, RequireAuthGuard, type SupabaseAuthService } from '../src/modules/auth/index.js';
+import type { HouseholdsService } from '../src/modules/households/index.js';
 
 /** Households stub: no one belongs to a household in these tests. */
 const NO_HOUSEHOLDS = { householdIdsFor: async () => [] } as unknown as HouseholdsService;

@@ -21,10 +21,11 @@ import {
   type MealSlot,
   type PlannerInput,
 } from '@tiffin-logic/planner-engine';
-import type { AuthUser } from '../auth/supabase-auth.service.js';
+import { APP_CONFIG, type AppConfig } from '../../config/index.js';
+import type { AuthUser } from '../auth/index.js';
+import { matchPantry } from '../pantry/pantry-matcher.js';
+import type { StoredPlan } from '../plans/repositories/plans.repository.js';
 import { PlansService } from '../plans/plans.service.js';
-import type { StoredPlan } from '../plans/plans.repository.js';
-import { AI_PROVIDER, AI_REPOSITORY, type AiRepository } from './ai.repository.js';
 import type {
   AiContext,
   AiFeature,
@@ -34,9 +35,8 @@ import type {
   RebuildChanges,
   ShortlistEntry,
 } from './ai.types.js';
-import { APP_CONFIG, type AppConfig } from '../config/app-config.js';
-import { sanitiseReply } from './model.provider.js';
-import { matchPantry } from './pantry.js';
+import { sanitiseReply } from './providers/sanitise-reply.js';
+import { AI_PROVIDER, AI_REPOSITORY, type AiRepository } from './repositories/ai.repository.js';
 
 const SLOTS: MealSlot[] = ['breakfast', 'lunch', 'evening_snack', 'dinner'];
 const DIETS: Diet[] = ['veg', 'egg', 'nonveg', 'jain', 'vegan'];
@@ -303,7 +303,7 @@ export class AiService {
         return { plan, applied: [], rejected };
       }
 
-      const updated = await this.plans.swap(plan.id, { day, slot, recipe_id } as never, user.id);
+      const updated = await this.plans.swap(plan.id, { day, slot, recipe_id }, user.id);
       this.logger.log(`AI swap ${plan.id} day ${day} ${slot} → ${recipe_id} (${feature})`);
       return {
         plan: updated,

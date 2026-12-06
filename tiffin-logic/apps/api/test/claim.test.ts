@@ -1,12 +1,11 @@
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
-import { ValidationPipe } from '@nestjs/common';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
-import { InMemoryPlansRepository } from '../src/plans/in-memory-plans.repository.js';
-import { PlansService } from '../src/plans/plans.service.js';
-import type { HouseholdsService } from '../src/households/households.service.js';
+import { configureApp } from '../src/app.setup.js';
+import { InMemoryPlansRepository, PlansService } from '../src/modules/plans/index.js';
+import type { HouseholdsService } from '../src/modules/households/index.js';
 
 /**
  * Guest → account migration.
@@ -105,7 +104,7 @@ describe('POST /plans/claim', () => {
   beforeEach(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    configureApp(app);
     await app.init();
   });
 

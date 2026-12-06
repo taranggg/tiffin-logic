@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildPlan } from '@tiffin-logic/planner-engine';
-import { InMemoryPlansRepository } from '../src/plans/in-memory-plans.repository.js';
-import { SupabasePlansRepository } from '../src/plans/supabase-plans.repository.js';
-import { loadConfig } from '../src/config/app-config.js';
-import type { StoredPlan } from '../src/plans/plans.repository.js';
+import { InMemoryPlansRepository, type StoredPlan, SupabasePlansRepository } from '../src/modules/plans/index.js';
+import { loadConfig } from '../src/config/index.js';
 
 function makePlan(overrides: Partial<StoredPlan> = {}): StoredPlan {
   const result = buildPlan({

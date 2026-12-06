@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { AiFeature } from './ai.types.js';
+import type { AiFeature } from '../ai.types.js';
 import type { AiRepository, ChatMessageRecord } from './ai.repository.js';
 
 /** Same contract as Postgres, for dev/tests/offline. */

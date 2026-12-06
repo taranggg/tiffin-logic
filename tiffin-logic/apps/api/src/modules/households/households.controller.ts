@@ -1,13 +1,7 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
-import { IsEmail } from 'class-validator';
-import { CurrentUser, RequireAuthGuard } from '../auth/auth.guard.js';
-import type { AuthUser } from '../auth/supabase-auth.service.js';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { CurrentUser, RequireAuthGuard, type AuthUser } from '../auth/index.js';
+import { InviteDto } from './dto/invite.dto.js';
 import { HouseholdsService } from './households.service.js';
-
-export class InviteDto {
-  @IsEmail({}, { message: 'Enter a valid email address' })
-  email!: string;
-}
 
 /**
  * Households: one family, one shared plan.
@@ -42,15 +36,19 @@ export class HouseholdsController {
     await this.households.leave(user);
   }
 
+  /** The owner withdraws an invite, or the invitee declines it. */
   @Delete('invites/:id')
   @HttpCode(204)
-  async revoke(@CurrentUser() user: AuthUser, @Param('id') id: string): Promise<void> {
+  async revoke(@CurrentUser() user: AuthUser, @Param('id', new ParseUUIDPipe()) id: string): Promise<void> {
     await this.households.revokeInvite(user, id);
   }
 
   @Delete('members/:userId')
   @HttpCode(204)
-  async removeMember(@CurrentUser() user: AuthUser, @Param('userId') memberId: string): Promise<void> {
+  async removeMember(
+    @CurrentUser() user: AuthUser,
+    @Param('userId', new ParseUUIDPipe()) memberId: string,
+  ): Promise<void> {
     await this.households.removeMember(user, memberId);
   }
 }

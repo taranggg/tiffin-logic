@@ -1,11 +1,14 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import type { AuthUser } from '../auth/index.js';
 import {
   HOUSEHOLDS_REPOSITORY,
   type Household,
   type HouseholdView,
   type HouseholdsRepository,
-} from './households.repository.js';
-import type { AuthUser } from '../auth/supabase-auth.service.js';
+} from './repositories/households.repository.js';
+
+/** MVP household size, counting people already in it and people invited. */
+export const MAX_HOUSEHOLD_SIZE = 8;
 
 @Injectable()
 export class HouseholdsService {
@@ -93,17 +96,25 @@ export class HouseholdsService {
     if (household.owner_id !== user.id) throw new ForbiddenException('Only the owner can invite people');
 
     const normalised = email.trim().toLowerCase();
-    if (!normalised.includes('@')) throw new BadRequestException('That does not look like an email address');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalised)) {
+      throw new BadRequestException('That does not look like an email address');
+    }
     if (normalised === (user.email ?? '').toLowerCase()) {
       throw new BadRequestException('You are already in this household');
     }
 
-    const members = await this.repo.listMembers(household.id);
-    const pending = await this.repo.listPendingInvites(household.id);
+    const [members, pending] = await Promise.all([
+      this.repo.listMembers(household.id),
+      this.repo.listPendingInvites(household.id),
+    ]);
     if (pending.some((i) => i.email.toLowerCase() === normalised)) {
       throw new ConflictException('That person has already been invited');
     }
-    if (members.length >= 8) throw new BadRequestException('A household can have at most 8 people');
+    // Pending invites hold a seat: otherwise an owner could queue up any number
+    // of invitations and overfill the household as they are accepted.
+    if (members.length + pending.length >= MAX_HOUSEHOLD_SIZE) {
+      throw new BadRequestException(`A household can have at most ${MAX_HOUSEHOLD_SIZE} people, including pending invites`);
+    }
 
     await this.repo.createInvite(household.id, normalised, user.id);
     return this.view(household, user);
@@ -111,11 +122,20 @@ export class HouseholdsService {
 
   /** DELETE /households/invites/:id (owner revokes, or the invitee declines) */
   async revokeInvite(user: AuthUser, inviteId: string): Promise<void> {
+    // The invitee declining an invitation addressed to their own email.
+    if (user.email) {
+      const mine = await this.repo.findInvitesForEmail(user.email);
+      if (mine.some((i) => i.id === inviteId)) {
+        await this.repo.markInviteRevoked(inviteId);
+        return;
+      }
+    }
+    // Otherwise only the household owner may withdraw it.
     const household = await this.repo.findHouseholdForUser(user.id);
-    if (!household) throw new NotFoundException('No household');
+    if (!household) throw new NotFoundException('Invite not found');
+    if (household.owner_id !== user.id) throw new ForbiddenException('Only the owner can withdraw invites');
     const pending = await this.repo.listPendingInvites(household.id);
-    const invite = pending.find((i) => i.id === inviteId);
-    if (!invite) throw new NotFoundException('Invite not found');
+    if (!pending.some((i) => i.id === inviteId)) throw new NotFoundException('Invite not found');
     await this.repo.markInviteRevoked(inviteId);
   }
 

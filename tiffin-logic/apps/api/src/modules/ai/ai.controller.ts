@@ -1,31 +1,11 @@
 import { Body, Controller, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
-import { IsOptional, IsString, MinLength } from 'class-validator';
-import { CurrentUser, RequireAuthGuard } from '../auth/auth.guard.js';
-import type { AuthUser } from '../auth/supabase-auth.service.js';
+import { Throttle } from '@nestjs/throttler';
+import { CurrentUser, RequireAuthGuard, type AuthUser } from '../auth/index.js';
 import { AiService } from './ai.service.js';
+import { ChatDto, FridgeDto } from './dto/ai.dto.js';
 
-export class ChatDto {
-  @IsString()
-  plan_id!: string;
-
-  @IsString()
-  @MinLength(1, { message: 'Say what you would like changed.' })
-  message!: string;
-}
-
-export class FridgeDto {
-  @IsString()
-  plan_id!: string;
-
-  @IsOptional()
-  @IsString()
-  text?: string;
-
-  /** Accepted so the app can send one; a vision model is required to read it. */
-  @IsOptional()
-  @IsString()
-  image_base64?: string;
-}
+/** Burst protection on top of the per-user daily quota enforced in AiService. */
+const AI_BURST_LIMIT = { default: { limit: 20, ttl: 60_000 } };
 
 /**
  * Phase 2 AI surface. Every route requires an account: AI calls cost money and
@@ -42,6 +22,7 @@ export class AiController {
   /** Chat edit: change the week in words. */
   @Post('chat')
   @HttpCode(200)
+  @Throttle(AI_BURST_LIMIT)
   chat(@CurrentUser() user: AuthUser, @Body() dto: ChatDto) {
     return this.ai.chat(user, dto.plan_id, dto.message);
   }
@@ -49,6 +30,7 @@ export class AiController {
   /** Fridge/pantry: "paneer, rice, dal" — those get used before buying more. */
   @Post('fridge')
   @HttpCode(200)
+  @Throttle(AI_BURST_LIMIT)
   fridge(@CurrentUser() user: AuthUser, @Body() dto: FridgeDto) {
     return this.ai.fridge(user, dto.plan_id, { text: dto.text, image_base64: dto.image_base64 });
   }

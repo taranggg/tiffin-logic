@@ -55,7 +55,10 @@ const check = (label: string, ok: boolean, detail = '') => {
 // ---- Stub the two Supabase-provided pieces, then apply the real schema ----
 await db.exec(`
   create schema if not exists auth;
-  create or replace function auth.uid() returns uuid language sql stable as $$ select null::uuid $$;
+  -- Like Supabase's, but driven by a session setting so the RLS checks below
+  -- can act as a specific signed-in user. Unset → null (anonymous).
+  create or replace function auth.uid() returns uuid language sql stable as
+    $$ select nullif(current_setting('app.uid', true), '')::uuid $$;
 `);
 
 const schemaForLocal = schema.replace(/create extension if not exists pgcrypto;/i, '-- pgcrypto: provided by Supabase');
@@ -280,6 +283,49 @@ const cascade = await db
   .then((r) => Number(r.rows[0].n) === 0)
   .catch(() => false);
 check('deleting a plan cascades to its meals', cascade);
+
+// ---- RLS as a signed-in user (not the superuser, which bypasses policies) ----
+// Regression: the household_members policy used to query household_members
+// itself, and Postgres rejects that with "infinite recursion detected in
+// policy" — which also broke every RLS read of plans and household_invites.
+{
+  const owner = '22222222-2222-4222-8222-222222222222';
+  const outsider = '33333333-3333-4333-8333-333333333333';
+  const household = '11111111-1111-4111-8111-111111111111';
+  await db.exec(`
+    do $$ begin
+      if not exists (select 1 from pg_roles where rolname = 'rls_probe') then create role rls_probe nologin; end if;
+    end $$;
+    grant usage on schema public, auth to rls_probe;
+    grant select on all tables in schema public to rls_probe;
+    grant execute on all functions in schema auth, public to rls_probe;
+  `);
+  const asUser = async (uid: string, sql: string) => {
+    await db.exec(`begin; set local app.uid = '${uid}'; set local role rls_probe;`);
+    try {
+      return await db.query<{ n: number }>(sql);
+    } finally {
+      await db.exec('rollback;');
+    }
+  };
+  await db.exec(`
+    insert into households (id, owner_id) values ('${household}', '${owner}');
+    insert into household_members values ('${household}', '${owner}', 'owner');
+  `);
+  for (const table of ['household_members', 'households', 'household_invites', 'plans']) {
+    const ok = await asUser(owner, `select count(*)::int as n from ${table}`)
+      .then(() => true)
+      .catch((e: Error) => {
+        console.log(`    ${table}: ${e.message}`);
+        return false;
+      });
+    check(`RLS read of ${table} as a member does not error`, ok);
+  }
+  const ownSeen = await asUser(owner, 'select count(*)::int as n from household_members').then((r) => r.rows[0].n);
+  const outsiderSeen = await asUser(outsider, 'select count(*)::int as n from household_members').then((r) => r.rows[0].n);
+  check('a member sees their household; an outsider sees nothing', ownSeen === 1 && outsiderSeen === 0, `${ownSeen} vs ${outsiderSeen}`);
+  await db.exec(`delete from households where id = '${household}';`);
+}
 
 await db.close();
 

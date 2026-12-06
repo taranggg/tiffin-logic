@@ -227,6 +227,23 @@ create unique index if not exists uq_household_members_user on household_members
 create index if not exists idx_plans_household on plans (household_id);
 create index if not exists idx_household_invites_email on household_invites (lower(email), status);
 
+-- ---------- Helper functions ----------
+
+-- "Is the signed-in user in this household?" for RLS policies. SECURITY DEFINER
+-- so policies can call it without re-entering household_members' own policy.
+create or replace function public.is_household_member(hid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from household_members hm
+    where hm.household_id = hid and hm.user_id = auth.uid()
+  );
+$$;
+
 -- ---------- Row Level Security ----------
 -- Users see only their own rows; reference data (recipes/ingredients/prices)
 -- is readable by everyone, writable by admins via the API service role.
@@ -271,13 +288,7 @@ create policy "own profile" on profiles
 create policy "plans readable by owner or household" on plans
   for select using (
     auth.uid() = user_id
-    or (
-      household_id is not null
-      and exists (
-        select 1 from household_members hm
-        where hm.household_id = plans.household_id and hm.user_id = auth.uid()
-      )
-    )
+    or (household_id is not null and public.is_household_member(household_id))
   );
 
 create policy "own plans write" on plans
@@ -313,8 +324,14 @@ create policy "own subscription" on subscriptions
 create policy "own households" on households
   for all using (auth.uid() = owner_id) with check (auth.uid() = owner_id);
 
+-- Members see everyone in their household. The membership check goes through
+-- is_household_member() (SECURITY DEFINER): a policy on household_members that
+-- queried household_members directly would recurse forever.
 create policy "household members visible to members" on household_members
-  for select using (exists (
-    select 1 from household_members hm
-    where hm.household_id = household_members.household_id and hm.user_id = auth.uid()
-  ));
+  for select using (user_id = auth.uid() or public.is_household_member(household_id));
+
+create policy "households visible to members" on households
+  for select using (public.is_household_member(id));
+
+create policy "household invites visible to members" on household_invites
+  for select using (public.is_household_member(household_id));

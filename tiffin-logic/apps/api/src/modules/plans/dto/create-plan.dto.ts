@@ -1,17 +1,56 @@
-import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNumber,
-  IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
+  MaxLength,
   Min,
-  ValidateIf,
+  registerDecorator,
+  type ValidationOptions,
 } from 'class-validator';
+import type { Appliance, Cuisine, Diet, Goal, MealSlot, Skill } from '@tiffin-logic/planner-engine';
+import { APPLIANCES, CUISINES, DIETS, GOALS, MEAL_SLOTS, PLAN_BOUNDS, SKILLS, SPICE_LEVELS } from './plan-enums.js';
+
+/**
+ * `{ ingredient_id: grams }` with sane keys and bounded values. Unknown
+ * ingredient ids are harmless to the engine (they are never matched), but the
+ * shape and size must be bounded so the body cannot be used to bloat storage.
+ */
+function IsPantryMap(options?: ValidationOptions) {
+  return (object: object, propertyName: string) =>
+    registerDecorator({
+      name: 'isPantryMap',
+      target: object.constructor,
+      propertyName,
+      options: {
+        message: `pantry must map up to ${PLAN_BOUNDS.maxPantryItems} ingredient ids to grams between 0 and ${PLAN_BOUNDS.maxPantryGrams}`,
+        ...options,
+      },
+      validator: {
+        validate(value: unknown) {
+          if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+          const entries = Object.entries(value as Record<string, unknown>);
+          if (entries.length > PLAN_BOUNDS.maxPantryItems) return false;
+          return entries.every(
+            ([key, grams]) =>
+              /^[a-z0-9_]{1,64}$/.test(key) &&
+              typeof grams === 'number' &&
+              Number.isFinite(grams) &&
+              grams >= 0 &&
+              grams <= PLAN_BOUNDS.maxPantryGrams,
+          );
+        },
+      },
+    });
+}
 
 /**
  * Planner form input (spec: 10 questions; first 7 required).
@@ -19,87 +58,97 @@ import {
  * fills defaults (goal=balanced, child portion=0.6, max repeats=2, city=Ranchi).
  */
 export class CreatePlanDto {
-  @IsNumber()
-  @Min(1)
+  @IsNumber({ allowNaN: false, allowInfinity: false })
+  @Min(PLAN_BOUNDS.minBudget)
+  @Max(PLAN_BOUNDS.maxBudget)
   budget_inr!: number;
 
   @IsInt()
   @Min(1)
-  @Max(31)
+  @Max(PLAN_BOUNDS.maxDays)
   duration_days!: number;
 
   @IsArray()
   @ArrayMinSize(1)
-  @IsIn(['breakfast', 'lunch', 'evening_snack', 'dinner'], { each: true })
-  slots!: string[];
+  @ArrayUnique()
+  @IsIn(MEAL_SLOTS, { each: true })
+  slots!: MealSlot[];
 
   @IsInt()
   @Min(1)
+  @Max(PLAN_BOUNDS.maxAdults)
   adults!: number;
 
   @IsInt()
   @Min(0)
+  @Max(PLAN_BOUNDS.maxChildren)
   children!: number;
 
   @IsOptional()
-  @IsNumber()
+  @IsNumber({ allowNaN: false, allowInfinity: false })
   @Min(0.1)
   @Max(1)
   child_portion_factor?: number;
 
   @IsArray()
   @ArrayMinSize(1)
-  @IsIn(
-    ['stove', 'pressure_cooker', 'microwave', 'airfryer', 'oven', 'mixer', 'toaster', 'kettle'],
-    { each: true },
-  )
-  appliances!: string[];
+  @ArrayUnique()
+  @IsIn(APPLIANCES, { each: true })
+  appliances!: Appliance[];
 
-  @IsIn(['veg', 'egg', 'nonveg', 'jain', 'vegan'])
-  diet!: string;
+  @IsIn(DIETS)
+  diet!: Diet;
 
   @IsOptional()
-  @IsIn(['balanced', 'high_protein', 'weight_loss', 'muscle_gain', 'diabetic_friendly'])
-  goal?: string;
+  @IsIn(GOALS)
+  goal?: Goal;
 
   @IsOptional()
-  @IsObject()
+  @IsPantryMap()
   pantry?: Record<string, number>;
 
   @IsOptional()
   @IsArray()
-  @IsIn(
-    ['north_indian', 'south_indian', 'bengali', 'gujarati', 'maharashtrian', 'punjabi', 'street_food', 'pan_indian'],
-    { each: true },
-  )
-  cuisines?: string[];
+  @ArrayUnique()
+  @IsIn(CUISINES, { each: true })
+  cuisines?: Cuisine[];
+
+  @IsOptional()
+  @IsIn(SPICE_LEVELS)
+  spice_level?: (typeof SPICE_LEVELS)[number];
 
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(PLAN_BOUNDS.maxListItems)
   @IsString({ each: true })
+  @MaxLength(64, { each: true })
   dislikes?: string[];
 
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(PLAN_BOUNDS.maxListItems)
   @IsString({ each: true })
+  @MaxLength(64, { each: true })
   allergies?: string[];
 
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(600)
   max_time_weekday_min?: number;
 
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(600)
   max_time_weekend_min?: number;
 
   @IsOptional()
-  @IsIn(['easy', 'comfortable', 'expert'])
-  skill?: string;
+  @IsIn(SKILLS)
+  skill?: Skill;
 
   @IsOptional()
-  @IsIn([true, false])
+  @IsBoolean()
   packed_lunch?: boolean;
 
   @IsOptional()
@@ -110,16 +159,20 @@ export class CreatePlanDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(60)
   city?: string;
 
-  /** Share this plan with your household (uuid). */
+  /** Share this plan with your household. */
   @IsOptional()
-  @IsString()
+  @IsUUID()
   household_id?: string;
 
+  /** 1-based day numbers that count as weekend. */
   @IsOptional()
-  @ValidateIf((o) => o.weekend_days !== undefined)
   @IsArray()
+  @ArrayMaxSize(PLAN_BOUNDS.maxDays)
   @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(PLAN_BOUNDS.maxDays, { each: true })
   weekend_days?: number[];
 }

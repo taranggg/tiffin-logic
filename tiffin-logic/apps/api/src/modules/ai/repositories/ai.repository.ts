@@ -1,4 +1,4 @@
-import type { AiFeature } from './ai.types.js';
+import type { AiFeature } from '../ai.types.js';
 
 export interface ChatMessageRecord {
   id: string;

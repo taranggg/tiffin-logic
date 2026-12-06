@@ -9,8 +9,8 @@ import {
   type MealSlot,
   type PlannerInput,
 } from '@tiffin-logic/planner-engine';
-import type { AiContext, AiIntent, AiProposal, AiProvider, RebuildChanges } from './ai.types.js';
-import { matchPantry } from './pantry.js';
+import { matchPantry } from '../../pantry/pantry-matcher.js';
+import type { AiContext, AiIntent, AiProposal, AiProvider, RebuildChanges } from '../ai.types.js';
 
 /**
  * Deterministic intent parser.

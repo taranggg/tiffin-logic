@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPlan } from '@tiffin-logic/planner-engine';
-import { SupabasePlansRepository } from '../src/plans/supabase-plans.repository.js';
+import { SupabasePlansRepository } from '../src/modules/plans/index.js';
 
 const url = process.env.SUPABASE_URL?.trim();
 const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();

@@ -1,17 +1,12 @@
 import { BadRequestException, HttpException, ServiceUnavailableException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildShortlists, type PlannerInput } from '@tiffin-logic/planner-engine';
-import { AiService } from '../src/ai/ai.service.js';
-import { InMemoryAiRepository } from '../src/ai/in-memory-ai.repository.js';
-import { RulesProvider } from '../src/ai/rules.provider.js';
-import { sanitiseReply } from '../src/ai/model.provider.js';
-import { matchPantry } from '../src/ai/pantry.js';
-import { InMemoryPlansRepository } from '../src/plans/in-memory-plans.repository.js';
-import { PlansService } from '../src/plans/plans.service.js';
-import type { HouseholdsService } from '../src/households/households.service.js';
-import type { AuthUser } from '../src/auth/supabase-auth.service.js';
-import type { AiProposal, AiProvider } from '../src/ai/ai.types.js';
-import type { AppConfig } from '../src/config/app-config.js';
+import { type AiProposal, type AiProvider, AiService, InMemoryAiRepository, RulesProvider, sanitiseReply } from '../src/modules/ai/index.js';
+import { matchPantry } from '../src/modules/pantry/index.js';
+import { InMemoryPlansRepository, PlansService } from '../src/modules/plans/index.js';
+import type { HouseholdsService } from '../src/modules/households/index.js';
+import type { AuthUser } from '../src/modules/auth/index.js';
+import type { AppConfig } from '../src/config/index.js';
 
 const INPUT: PlannerInput = {
   budget_inr: 1000,

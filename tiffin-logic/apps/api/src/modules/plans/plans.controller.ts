@@ -1,10 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, UseGuards } from '@nestjs/common';
-import type { AuthUser } from '../auth/supabase-auth.service.js';
-import { CurrentUser, OptionalAuthGuard, RequireAuthGuard } from '../auth/auth.guard.js';
+import { Throttle } from '@nestjs/throttler';
+import { CurrentUser, OptionalAuthGuard, RequireAuthGuard, type AuthUser } from '../auth/index.js';
+import { ClaimPlansDto, CreatePlanDto, SwapMealDto } from './dto/index.js';
 import { PlansService } from './plans.service.js';
-import { ClaimPlansDto } from './dto/claim-plans.dto.js';
-import { CreatePlanDto } from './dto/create-plan.dto.js';
-import { SwapMealDto } from './dto/swap-meal.dto.js';
 
 @Controller('plans')
 export class PlansController {
@@ -17,6 +15,8 @@ export class PlansController {
    */
   @Post()
   @UseGuards(OptionalAuthGuard)
+  // Building a plan is the most CPU-heavy route; keep one client from hogging it.
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
   create(@Body() dto: CreatePlanDto, @CurrentUser() user?: AuthUser) {
     return this.plansService.create(dto, user?.id ?? null);
   }

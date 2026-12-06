@@ -1,72 +1,54 @@
+import { SupabaseRestClient, type FetchLike, type SupabaseConfig } from '../../../common/supabase/index.js';
 import type { PantryItem, PantryRepository } from './pantry.repository.js';
 
-interface SupabaseConfig {
-  url: string;
-  key: string;
-}
-
-type FetchLike = typeof fetch;
-
-/** PostgREST implementation — one upsert per save, one delete per removal. */
+/** PostgREST implementation of the pantry (`(user_id, ingredient_id)` is the primary key). */
 export class SupabasePantryRepository implements PantryRepository {
-  constructor(
-    private readonly config: SupabaseConfig,
-    private readonly fetchImpl: FetchLike = fetch,
-  ) {}
+  private readonly db: SupabaseRestClient;
 
-  private headers(extra: Record<string, string> = {}): Record<string, string> {
-    return {
-      apikey: this.config.key,
-      Authorization: `Bearer ${this.config.key}`,
-      'Content-Type': 'application/json',
-      ...extra,
-    };
-  }
-
-  private async request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const res = await this.fetchImpl(`${this.config.url.replace(/\/$/, '')}/rest/v1/${path}`, {
-      ...init,
-      headers: this.headers((init.headers as Record<string, string>) ?? {}),
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new Error(`Supabase ${init.method ?? 'GET'} ${path} failed (${res.status}): ${body.slice(0, 300)}`);
-    }
-    if (res.status === 204) return undefined as T;
-    const text = await res.text();
-    return (text ? JSON.parse(text) : undefined) as T;
+  constructor(clientOrConfig: SupabaseRestClient | SupabaseConfig, fetchImpl?: FetchLike) {
+    this.db = clientOrConfig instanceof SupabaseRestClient ? clientOrConfig : new SupabaseRestClient(clientOrConfig, fetchImpl);
   }
 
   async list(userId: string): Promise<PantryItem[]> {
-    return this.request<PantryItem[]>(
-      `pantry?user_id=eq.${encodeURIComponent(userId)}&select=ingredient_id,qty_g,updated_at&order=ingredient_id`,
+    return (
+      (await this.db.rest<PantryItem[]>(
+        `pantry?user_id=eq.${encodeURIComponent(userId)}&select=ingredient_id,qty_g,updated_at&order=ingredient_id`,
+      )) ?? []
     );
   }
 
+  /**
+   * Make the stored pantry equal `items`.
+   *
+   * Upsert first, then delete what is no longer listed. If the second call
+   * fails the user is left with a few stale rows they can remove — never with
+   * an empty pantry, which is what delete-then-insert risked on a failed insert.
+   */
   async replace(userId: string, items: Array<{ ingredient_id: string; qty_g: number }>): Promise<PantryItem[]> {
-    // A full replace is a delete-then-insert inside one transaction-ish sequence.
-    // The app always sends what the screen shows, so this keeps the two in sync.
-    await this.request<void>(`pantry?user_id=eq.${encodeURIComponent(userId)}`, { method: 'DELETE' });
-    if (items.length === 0) return [];
-    const rows = items.map((item) => ({
-      user_id: userId,
-      ingredient_id: item.ingredient_id,
-      qty_g: item.qty_g,
-      updated_at: new Date().toISOString(),
-    }));
-    await this.request<void>('pantry', {
-      method: 'POST',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify(rows),
-    });
+    const user = encodeURIComponent(userId);
+    if (items.length > 0) {
+      const now = new Date().toISOString();
+      await this.db.rest<void>('pantry?on_conflict=user_id,ingredient_id', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(
+          items.map((item) => ({ user_id: userId, ingredient_id: item.ingredient_id, qty_g: item.qty_g, updated_at: now })),
+        ),
+      });
+    }
+    // Ingredient ids are validated against the engine table before they get
+    // here, so they are safe to list inside a PostgREST filter.
+    const keep = items.map((i) => i.ingredient_id).join(',');
+    const staleFilter = items.length > 0 ? `&ingredient_id=not.in.(${keep})` : '';
+    await this.db.rest<void>(`pantry?user_id=eq.${user}${staleFilter}`, { method: 'DELETE' });
     return this.list(userId);
   }
 
   async remove(userId: string, ingredientId: string): Promise<boolean> {
-    const rows = await this.request<Array<{ ingredient_id: string }>>(
-      `pantry?user_id=eq.${encodeURIComponent(userId)}&ingredient_id=eq.${encodeURIComponent(ingredientId)}&select=ingredient_id`,
-      { method: 'DELETE', headers: { Prefer: 'return=representation' } },
+    return (
+      (await this.db.deleteReturningCount(
+        `pantry?user_id=eq.${encodeURIComponent(userId)}&ingredient_id=eq.${encodeURIComponent(ingredientId)}`,
+      )) > 0
     );
-    return Array.isArray(rows) && rows.length > 0;
   }
 }

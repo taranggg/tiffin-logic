@@ -1,0 +1,162 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { SupabaseRequestError, type SupabaseRestClient } from '../../common/supabase/index.js';
+import type { AuthSession, AuthUser } from './auth.types.js';
+
+export interface SupabaseAuthOptions {
+  /**
+   * MVP: create users pre-confirmed through the Admin API.
+   *
+   * Why: Supabase's built-in mailer only delivers to project team members and is
+   * limited to a couple of emails an hour, so a signup flow that depends on a
+   * confirmation email cannot work until real SMTP is configured (Resend/SES).
+   * The moment SMTP exists, set AUTH_ALLOW_UNVERIFIED_SIGNUP=false and switch
+   * signUp() to the public /auth/v1/signup endpoint — one flag, one method.
+   */
+  allowUnverifiedSignup: boolean;
+}
+
+interface SupabaseTokenResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  user: { id: string; email: string | null; created_at?: string };
+}
+
+const VERIFY_CACHE_MS = 60_000;
+const VERIFY_CACHE_MAX = 1_000;
+
+function toSession(session: SupabaseTokenResponse): AuthSession {
+  return {
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+    expires_in: session.expires_in,
+    token_type: 'bearer',
+    user: { id: session.user.id, email: session.user.email, created_at: session.user.created_at },
+  };
+}
+
+/** True when Supabase itself was unreachable or failed — not the user's fault. */
+function isUpstreamFailure(error: unknown): boolean {
+  return error instanceof SupabaseRequestError && (error.status === 0 || error.status >= 500);
+}
+
+@Injectable()
+export class SupabaseAuthService {
+  private readonly logger = new Logger(SupabaseAuthService.name);
+  /** access_token → { user, expiresAt } — avoids a round trip on every request. */
+  private readonly verifyCache = new Map<string, { user: AuthUser; expiresAt: number }>();
+
+  constructor(
+    private readonly client: SupabaseRestClient,
+    private readonly options: SupabaseAuthOptions,
+  ) {}
+
+  /** POST /auth/signup */
+  async signUp(email: string, password: string): Promise<AuthSession> {
+    if (!this.options.allowUnverifiedSignup) {
+      throw new BadRequestException(
+        'Email verification is required but no SMTP is configured. Set AUTH_ALLOW_UNVERIFIED_SIGNUP=true for the MVP.',
+      );
+    }
+
+    try {
+      await this.client.call('/auth/v1/admin/users', {
+        method: 'POST',
+        body: JSON.stringify({ email, password, email_confirm: true }),
+      });
+    } catch (err) {
+      const status = err instanceof SupabaseRequestError ? err.status : 0;
+      const text = err instanceof SupabaseRequestError ? err.responseBody.toLowerCase() : '';
+      if (status === 422 || text.includes('already')) {
+        throw new ConflictException('That email is already registered. Try signing in instead.');
+      }
+      if (isUpstreamFailure(err)) throw new ServiceUnavailableException('Accounts are unavailable right now. Please try again shortly.');
+      this.logger.error(`signup failed: ${(err as Error).message}`);
+      throw new BadRequestException('Could not create that account.');
+    }
+
+    // Created users still have to authenticate — this yields a real session.
+    return this.signIn(email, password);
+  }
+
+  /** POST /auth/signin */
+  async signIn(email: string, password: string): Promise<AuthSession> {
+    try {
+      const { data } = await this.client.call<SupabaseTokenResponse>('/auth/v1/token?grant_type=password', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+      return toSession(data);
+    } catch (err) {
+      if (isUpstreamFailure(err)) throw new ServiceUnavailableException('Sign-in is unavailable right now. Please try again shortly.');
+      const status = err instanceof SupabaseRequestError ? err.status : 0;
+      if (status !== 400 && status !== 401) this.logger.error(`signin failed: ${(err as Error).message}`);
+      // One message for every credential failure: never reveal whether the email exists.
+      throw new UnauthorizedException('Wrong email or password.');
+    }
+  }
+
+  /** POST /auth/refresh */
+  async refresh(refreshToken: string): Promise<AuthSession> {
+    try {
+      const { data } = await this.client.call<SupabaseTokenResponse>('/auth/v1/token?grant_type=refresh_token', {
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      return toSession(data);
+    } catch (err) {
+      if (isUpstreamFailure(err)) throw new ServiceUnavailableException('Sign-in is unavailable right now. Please try again shortly.');
+      throw new UnauthorizedException('Session expired. Please sign in again.');
+    }
+  }
+
+  /**
+   * Validates a user access token. We ask Supabase (the token issuer) rather than
+   * verifying a signature locally, so we never hold the project's JWT secret in
+   * this service. Results are cached briefly to keep request latency flat.
+   */
+  async verifyToken(accessToken: string): Promise<AuthUser> {
+    const now = Date.now();
+    const cached = this.verifyCache.get(accessToken);
+    if (cached && cached.expiresAt > now) return cached.user;
+    if (cached) this.verifyCache.delete(accessToken);
+
+    let body: { id: string; email: string | null; created_at?: string };
+    try {
+      ({ data: body } = await this.client.call<typeof body>('/auth/v1/user', {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${accessToken}` },
+      }));
+    } catch (err) {
+      // An outage must not look like "your session expired" — that would sign
+      // everybody out of the app at once.
+      if (isUpstreamFailure(err)) throw new ServiceUnavailableException('Sign-in is unavailable right now. Please try again shortly.');
+      throw new UnauthorizedException('Your session is no longer valid. Please sign in again.');
+    }
+
+    const user: AuthUser = { id: body.id, email: body.email, created_at: body.created_at };
+    this.remember(accessToken, user, now);
+    return user;
+  }
+
+  private remember(token: string, user: AuthUser, now: number): void {
+    if (this.verifyCache.size >= VERIFY_CACHE_MAX) {
+      for (const [key, entry] of this.verifyCache) {
+        if (entry.expiresAt <= now) this.verifyCache.delete(key);
+      }
+      // Still full: drop the oldest insertion (Map keeps insertion order).
+      if (this.verifyCache.size >= VERIFY_CACHE_MAX) {
+        const oldest = this.verifyCache.keys().next().value;
+        if (oldest !== undefined) this.verifyCache.delete(oldest);
+      }
+    }
+    this.verifyCache.set(token, { user, expiresAt: now + VERIFY_CACHE_MS });
+  }
+}

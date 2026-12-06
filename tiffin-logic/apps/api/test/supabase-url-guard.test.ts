@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { SupabasePlansRepository } from '../src/plans/supabase-plans.repository.js';
+import { SupabasePlansRepository } from '../src/modules/plans/index.js';
 
 /**
  * Regression test from a real bug found by running the API against a live

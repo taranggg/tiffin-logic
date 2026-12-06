@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BUSY_MIN_VISIBLE_MS,
-  DISHES,
-  DRAW_MS,
-  ERASE_MS,
-  HOLD_MS,
-  SLOT_MS,
-  busyLabel,
-  hideDelay,
-  loaderFrame,
-} from '../src/logic/loader';
+import { BUSY_MIN_VISIBLE_MS, DISHES, DRAW_MS, ERASE_MS, HOLD_MS, SLOT_MS, busyLabel, hideDelay, loaderFrame } from '../src/logic/loader';
 
 describe('food loader animation', () => {
   it('starts with nothing drawn on the first dish', () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysLabel, displayName, gramsWeight, peopleLabel, percent, rupees, titleCase } from '../src/format';
+import { daysLabel, displayName, gramsWeight, peopleLabel, percent, rupees, titleCase } from '../src/utils';
 
 describe('format', () => {
   it('formats rupees with Indian grouping', () => {

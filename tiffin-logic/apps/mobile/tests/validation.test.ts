@@ -1,24 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  LIMITS,
-  budgetTightness,
-  clampPantry,
-  firstInvalidStep,
-  hasErrors,
-  parseRupees,
-  passwordStrength,
-  perMealPreview,
-  stepErrors,
-  QUESTIONS,
-  questionIndex,
-  FIELD_STEP,
-  validateBudget,
-  validateChat,
-  validateEmail,
-  validatePassword,
-  validatePlanner,
-  type PlannerDraft,
-} from '../src/logic/validation';
+import { LIMITS, budgetTightness, clampPantry, firstInvalidStep, hasErrors, parseRupees, passwordStrength, perMealPreview, stepErrors, QUESTIONS, questionIndex, FIELD_STEP, validateBudget, validateChat, validateEmail, validatePassword, validatePlanner, type PlannerDraft } from '../src/logic/validation';
 
 const good: PlannerDraft = {
   budget: '1000',

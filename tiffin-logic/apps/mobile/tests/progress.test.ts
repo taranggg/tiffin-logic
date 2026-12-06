@@ -1,18 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GroceryItem, Meal } from '../src/api';
-import {
-  cookingStreak,
-  dateKey,
-  greeting,
-  logCooked,
-  parseSpokenRupees,
-  prepFor,
-  shopFor,
-  shopSections,
-  todayInPlan,
-  todaysMeals,
-  weekWrap,
-} from '../src/logic/progress';
+import { cookingStreak, dateKey, greeting, logCooked, parseSpokenRupees, prepFor, shopFor, shopSections, todayInPlan, todaysMeals, weekWrap } from '../src/logic/progress';
 
 const at = (y: number, m: number, d: number, h = 9) => new Date(y, m - 1, d, h);
 const meal = (day: number, slot: Meal['slot'], cost = 40, protein = 12): Meal => ({

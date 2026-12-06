@@ -4,7 +4,7 @@
  * Pure — unit-tested in tests/reminders.test.ts; src/reminders.ts schedules them.
  */
 import type { Plan } from '../api';
-import type { Lang } from '../store';
+import type { Lang } from '../services';
 import { translate } from './copy';
 import { prepFor, todaysMeals } from './progress';
 

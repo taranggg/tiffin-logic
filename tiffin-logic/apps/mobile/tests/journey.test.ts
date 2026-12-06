@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  activeTab,
-  canGoBack,
-  current,
-  initialJourney,
-  journeyReducer,
-  journeyStage,
-  needsPlan,
-  showsTabBar,
-  type JourneyAction,
-  type JourneyState,
-} from '../src/logic/journey';
+import { activeTab, canGoBack, current, initialJourney, journeyReducer, journeyStage, needsPlan, showsTabBar, type JourneyAction, type JourneyState } from '../src/logic/journey';
 
 const run = (...actions: JourneyAction[]): JourneyState => actions.reduce(journeyReducer, initialJourney);
 const names = (s: JourneyState) => s.stack.map((r) => r.name);

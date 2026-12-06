@@ -2,7 +2,7 @@
  * The app's copy in English and Hindi. Pure: unit-tested in tests/copy.test.ts.
  * Screens read it through useT() in src/i18n.ts.
  */
-import type { Lang } from '../store';
+import type { Lang } from '../services';
 
 const en = {
   'buddy.name': 'Tiffin Buddy',

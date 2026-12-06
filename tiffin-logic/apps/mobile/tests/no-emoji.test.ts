@@ -19,7 +19,7 @@ function files(dir: string): string[] {
 }
 
 describe('no emoji in the UI', () => {
-  const sources = [...files(join(ROOT, 'src')), join(ROOT, 'App.tsx')];
+  const sources = [...files(join(ROOT, 'src')), join(ROOT, 'index.ts')];
 
   it('scans a real set of files', () => {
     expect(sources.length).toBeGreaterThan(20);

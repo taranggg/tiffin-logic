@@ -1,21 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GroceryItem, Meal, Plan } from '../src/api';
-import { gramsWeight, rupees } from '../src/format';
-import {
-  BUILD_STAGES,
-  MIN_BUILD_MS,
-  STAGE_MS,
-  budgetUsedPercent,
-  buildStage,
-  dailyAverages,
-  groceryShareText,
-  grocerySections,
-  groceryTotal,
-  groupByDay,
-  mealKey,
-  nextMeal,
-  startWeekday,
-} from '../src/logic/plan';
+import { gramsWeight, rupees } from '../src/utils';
+import { BUILD_STAGES, MIN_BUILD_MS, STAGE_MS, budgetUsedPercent, buildStage, dailyAverages, groceryShareText, grocerySections, groceryTotal, groupByDay, mealKey, nextMeal, startWeekday } from '../src/logic/plan';
 
 const meal = (day: number, slot: Meal['slot'], cost: number, id = `${day}-${slot}`) =>
   ({ day, slot, cost_inr: cost, recipe_id: id, recipe_name: id }) as unknown as Meal;

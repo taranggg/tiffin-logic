@@ -7,10 +7,34 @@ server always agree on every rupee and gram.
 ```bash
 npm run api:dev      # from repo root — builds engine, then nest start --watch
 npm run api:start    # production build + run on :3001
-npm test             # engine 17 + API 55 tests (1 live-DB test skipped offline)
+npm test             # engine + API tests — hermetic, never touch .env or the network
+npm run test:live --workspace=@tiffin-logic/api   # also runs the live Supabase test (reads .env)
 ```
 
 Open `http://localhost:3001/health` — if it answers `{"status":"ok"}`, you're up.
+
+## Project layout
+
+```
+src/
+  main.ts               bootstrap: .env, helmet, CORS, body limit, shutdown hooks
+  app.module.ts         wires config, rate limiting, error filter, request ids, feature modules
+  app.setup.ts          configureApp(): the ValidationPipe (shared by main and e2e tests)
+  config/               loadConfig() + ConfigModule (APP_CONFIG, SUPABASE_CLIENT tokens)
+  common/
+    supabase/           SupabaseRestClient — the one PostgREST/Auth client (timeouts, typed errors)
+    filters/            AllExceptionsFilter — one JSON error shape, no 5xx detail leaks
+    middleware/         RequestIdMiddleware — X-Request-Id + access log
+  modules/
+    <feature>/          auth, health, recipes, ingredients, households, plans, pantry, ai
+      <feature>.module.ts / .controller.ts / .service.ts
+      dto/              request validation (class-validator), with an index.ts barrel
+      repositories/     <feature>.repository.ts interface + in-memory + supabase adapters
+      index.ts          the module's public surface — import from here, not from deep paths
+test/                   vitest + supertest (in-memory e2e and unit)
+```
+
+Every folder exports through an `index.ts`; cross-module imports go through it.
 
 ## Endpoints
 
@@ -103,12 +127,12 @@ time that email calls `GET /households/mine` or `POST /households`.
 | `GET /households/mine` | required | Your household (member list, pending invites) or `null`; accepts pending invites as a side effect |
 | `POST /households` | required | Create — idempotent, returns the existing one if you already have it |
 | `POST /households/invites` | owner | `{ email }` → pending invite; `409` if already invited, `400` bad email/self, `400` over 8 people |
-| `DELETE /households/invites/:id` | owner | Withdraw a pending invite |
+| `DELETE /households/invites/:id` | owner or invitee | Owner withdraws, or the invited person declines |
 | `DELETE /households/members/:userId` | owner | Remove a member (owner can't remove themselves) |
 | `DELETE /households/mine` | required | Member leaves; owner dissolves the household for everyone |
 
 Rules: **one household per person** (unique index on `household_members.user_id`),
-max 8 members, owner-only invite/remove. A second invite to the same person is
+max 8 people counting pending invites, owner-only invite/remove. A second invite to the same person is
 withdrawn automatically once they join somewhere, so no one accumulates dead
 invitations.
 
@@ -228,7 +252,20 @@ users submit corrections (spec: price corrections go to `price_corrections`
 and reach the table only after admin review).
 
 ## Errors
+Every error has one shape, and carries the request id that is also sent back
+in the `X-Request-Id` header (send your own to trace a call end to end):
+
+```json
+{ "statusCode": 404, "error": "Not Found", "message": "Plan not found: …",
+  "path": "/plans/…", "timestamp": "…", "requestId": "…" }
+```
+
+5xx responses say only "Something went wrong on our side"; the details and the
+stack go to the server log under the same request id. Upstream (Supabase)
+failures surface as **503**, never as Supabase's own error text.
+
 Validation failures return **400** with Nest's field-level message array.
+Every numeric and list field is bounded (budget, days, people, pantry size…).
 Input is `whitelist`-ed — unknown fields are rejected rather than ignored, so
 client/app drift shows up immediately instead of silently.
 
@@ -238,16 +275,32 @@ client/app drift shows up immediately instead of silently.
 `process.loadEnvFile`, no dotenv dependency); real env vars win over the file.
 Copy `.env.example` when setting up a new machine.
 
-```
-PORT=3001
-SUPABASE_URL=https://bwzdxlerenbyhkkuehqk.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=<service role key — server-side only>
-```
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | 3001 | listen port |
+| `NODE_ENV` | development | `production` trusts one proxy hop |
+| `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | — | both or neither; https required off localhost |
+| `AUTH_ALLOW_UNVERIFIED_SIGNUP` | true | see the SMTP note |
+| `CORS_ORIGINS` | any | comma-separated allow-list for browsers |
+| `BODY_LIMIT` | 2mb | JSON body cap |
+| `RATE_LIMIT_TTL_MS` / `RATE_LIMIT_MAX` | 60000 / 120 | global per-IP limit |
+| `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_DAILY_LIMIT` | — | optional model-backed chat |
+
+Bad values (a non-numeric port, a zero limit, plain-http Supabase) stop the
+boot with a `ConfigError` naming the variable.
+
+## Production hardening
+- **helmet** security headers; `x-powered-by` off.
+- **Rate limits** (`@nestjs/throttler`): global, plus 10/min on auth, 30/min on
+  plan creation, 20/min on AI. `/health` is exempt.
+- **Timeouts**: every Supabase call aborts after 10 s → 503.
+- **Graceful shutdown**: SIGTERM closes the server cleanly.
+- **Token cache** for auth is bounded (1000 entries) and purges expired tokens.
 
 ## Persistence
 
 Two interchangeable repositories behind one `PlansRepository` interface
-(`src/plans/plans.repository.ts`):
+(`src/modules/plans/repositories/`):
 
 | Backend | When | Behaviour |
 | --- | --- | --- |
@@ -265,10 +318,10 @@ Half-configured Supabase (one env var, not the other) makes the API refuse to
 boot rather than silently fall back to memory and lose plans.
 
 ## AI internals worth knowing
-- `src/ai/rules.provider.ts` — the no-key provider. Dish names are matched with
+- `src/modules/ai/providers/rules.provider.ts` — the no-key provider. Dish names are matched with
   bracketed notes stripped ("Jain poha (no onion/garlic)" must not read as a
   request for onion) and ties resolved deterministically (exact id, then cheapest).
-- `src/ai/pantry.ts` — "rice" must not silently credit "Flattened rice (poha)".
+- `src/modules/pantry/pantry-matcher.ts` — "rice" must not silently credit "Flattened rice (poha)".
   Each matched word resolves to one ingredient: exact id, then name that starts
   with it. Wrong stock would understate the shopping bill.
 - `plans.service.ts#reapply()` — rebuilds a saved plan **in place**, keeping its

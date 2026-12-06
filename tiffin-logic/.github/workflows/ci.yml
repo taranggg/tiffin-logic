@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Tests are hermetic: no Supabase, no AI key. Live tests stay opt-in.
+      TIFFIN_SKIP_DOTENV: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+
+      - name: Install
+        run: |
+          npm ci
+          npm ci --prefix apps/mobile
+
+      - name: Build engine + API
+        run: npm run build
+
+      - name: Typecheck (engine, API, app)
+        run: npm run typecheck
+
+      - name: Unit + API tests
+        run: npm test
+
+      - name: App tests
+        run: npm run app:test
+
+      - name: Database checks (schema, seed, RLS on real Postgres)
+        run: npm run db:verify
+
+      - name: Web build
+        run: npm --prefix apps/mobile run build:web

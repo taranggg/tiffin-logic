@@ -328,8 +328,8 @@ text such as "Request failed (502)".
 
 ## Design rules (why screens look consistent)
 
-All tokens are in [`src/theme.ts`](../src/theme.ts). Every component in
-[`src/components/index.tsx`](../src/components/index.tsx) uses only these
+All tokens are in [`src/theme/`](../src/theme/tokens.ts). Every component in
+[`src/components/`](../src/components/index.ts) uses only these
 tokens.
 
 - **Five colours only**, plus tints of them:
@@ -387,7 +387,7 @@ no simulator or server.
 | `plan.test.ts` | Weekday from the plan date, grouping meals by day and slot, the next uncooked meal, per-person averages, the budget bar's limits, grocery aisles and subtotals (engine prices only), the share text (no emoji), the Building loader's pacing |
 | `format.test.ts` | Rupees with Indian grouping, weights, "1 week" versus "5 days", people labels, turning an email into a display name |
 | `loader.test.ts` | The loader's timing (draw, hold, wipe, all six dishes, looping), the overlay's minimum display time, and which sentence it shows |
-| `no-emoji.test.ts` | Scans every file in `src/` and `App.tsx` for emoji |
+| `no-emoji.test.ts` | Scans every file in `src/` and `src/app/fonts.ts` for emoji |
 
 ```
  Test Files  7 passed (7)

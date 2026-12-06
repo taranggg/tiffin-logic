@@ -21,7 +21,7 @@ validation rules and the design rules.
 
 The UI is a modern Indian food journal with a friendly planning companion. It
 uses five colours (and tints of them), one icon family (Phosphor) and no emoji.
-All tokens live in `src/theme.ts`.
+All tokens live in `src/theme/`.
 
 | Token | Value | Used for |
 | --- | --- | --- |
@@ -35,7 +35,7 @@ Space follows a 4-point scale with 20-point screen margins. Inputs and cards
 share a 14-point corner radius. Buttons are 54 or 44 points tall.
 
 Type is three families, all bundled in `assets/fonts/` and loaded through
-`expo-font` in `App.tsx` (no network at runtime, so nothing comes from a CDN):
+`expo-font` in `src/app/fonts.ts` (no network at runtime, so nothing comes from a CDN):
 
 - **Fraunces** (SemiBold/Bold) — screen titles and dish names. Instanced from the
   Google variable font at `wght 600/700, opsz 72, SOFT 20, WONK 1`.
@@ -51,7 +51,7 @@ amber strip behind "About ₹48 per meal"), `MiniIcon` (calendar/clock from View
 Photography lives in `assets/food/` — 22 bundled JPEGs, collected from the web
 (Pexels, Flickr and Wikimedia Commons via Openverse) and centre-cropped to 4:3.
 Licences are listed in [`assets/food/CREDITS.md`](assets/food/CREDITS.md). Swap
-in your own shots by replacing the files; `src/food.ts` maps a recipe to a photo
+in your own shots by replacing the files; `src/constants/food.ts` maps a recipe to a photo
 by keyword, so nothing else needs to change.
 
 ## Where the numbers come from
@@ -72,25 +72,25 @@ screenshot of each.
 
 | Screen | File | What it does |
 | --- | --- | --- |
-| Welcome | `src/screens/WelcomeScreen.tsx` | Introduces Plan, Shop and Cook; one button (**Make my plan**, or **Open my week** once a plan exists); reopens your last plan on launch |
-| Planner | `src/screens/PlannerScreen.tsx` | A 5-step wizard (budget, who is eating, kitchen, diet and goal, review) with checks on every field and a live "About ₹N per meal" |
-| Building | `src/screens/BuildingScreen.tsx` | Loader with 4 named stages and a minimum display time; plain-language failure page with **Try again** |
-| Week | `src/screens/PlanScreen.tsx` | Budget figures, a Plan/Shop/Cook journey card with **Next step**, day rows; a day sheet to open, mark cooked or swap each meal |
-| Recipe | `src/screens/RecipeScreen.tsx` | Scaled ingredients and steps, **Start cooking**, **Mark cooked** |
-| Cook mode | `src/screens/CookScreen.tsx` | One step at a time in large type; finishing marks the meal cooked and returns to the Week |
-| Swap | `src/screens/SwapScreen.tsx` | Alternatives sorted by cheapest, most protein or quickest, each showing its price difference |
-| Shop | `src/screens/GroceryScreen.tsx` | Aisles with subtotals; ticks saved on the device; basket progress; hide bought; share |
-| Chat | `src/screens/AiScreen.tsx` | Change the week in words; shows a typing indicator, a cost-impact card and a retry that keeps your text |
-| Pantry | `src/screens/PantryScreen.tsx` | Search and add, add by typing, changes shown immediately and undone if saving fails, "Rebuild my week" prompt |
-| Me | `src/screens/ProfileScreen.tsx` | Kitchen, pantry, reminders, plan history (open, repeat, delete with confirmation), settings |
-| Sign in | `src/screens/SignInScreen.tsx` | Field checks, password reveal, strength meter, plain-language server errors |
-| Household | `src/screens/HouseholdScreen.tsx` | Invite by email, confirmation before removing or leaving |
+| Welcome | `src/screens/WelcomeScreen/` | Introduces Plan, Shop and Cook; one button (**Make my plan**, or **Open my week** once a plan exists); reopens your last plan on launch |
+| Planner | `src/screens/PlannerScreen/` | A 5-step wizard (budget, who is eating, kitchen, diet and goal, review) with checks on every field and a live "About ₹N per meal" |
+| Building | `src/screens/BuildingScreen/` | Loader with 4 named stages and a minimum display time; plain-language failure page with **Try again** |
+| Week | `src/screens/PlanScreen/` | Budget figures, a Plan/Shop/Cook journey card with **Next step**, day rows; a day sheet to open, mark cooked or swap each meal |
+| Recipe | `src/screens/RecipeScreen/` | Scaled ingredients and steps, **Start cooking**, **Mark cooked** |
+| Cook mode | `src/screens/CookScreen/` | One step at a time in large type; finishing marks the meal cooked and returns to the Week |
+| Swap | `src/screens/SwapScreen/` | Alternatives sorted by cheapest, most protein or quickest, each showing its price difference |
+| Shop | `src/screens/GroceryScreen/` | Aisles with subtotals; ticks saved on the device; basket progress; hide bought; share |
+| Chat | `src/screens/AiScreen/` | Change the week in words; shows a typing indicator, a cost-impact card and a retry that keeps your text |
+| Pantry | `src/screens/PantryScreen/` | Search and add, add by typing, changes shown immediately and undone if saving fails, "Rebuild my week" prompt |
+| Me | `src/screens/ProfileScreen/` | Kitchen, pantry, reminders, plan history (open, repeat, delete with confirmation), settings |
+| Sign in | `src/screens/SignInScreen/` | Field checks, password reveal, strength meter, plain-language server errors |
+| Household | `src/screens/HouseholdScreen/` | Invite by email, confirmation before removing or leaving |
 
 Navigation is a small reducer in `src/logic/journey.ts`, with no router
 dependency. It is a stack with forward, back and fade transitions, tabs that
 reset the stack, and protection against double taps. App-wide state (plan,
-pantry, ticks, cooked meals, settings) lives in `src/appState.tsx`. Toasts come
-from `src/feedback.tsx`.
+pantry, ticks, cooked meals, settings) lives in `src/providers/AppStateProvider/`. Toasts come
+from `src/providers/FeedbackProvider/`.
 
 The pure logic has no React Native imports and is unit-tested:
 
@@ -100,7 +100,7 @@ The pure logic has no React Native imports and is unit-tested:
 
 ## The shape of a screen
 
-Every screen is built from `src/components/index.tsx` — one kit, no per-screen
+Every screen is built from `src/components/` — one kit, no per-screen
 styling languages:
 
 ```
@@ -108,7 +108,7 @@ Layout     Screen, TopBar, BottomBar, Card, Sheet (Escape closes on web), TabBar
 Type       Display, H1-H3 (Fraunces) / Body, Small, Caption, Label (Mukta), Money
 Actions    PrimaryButton (red brush, loading text), SecondaryButton, TextLink, Tap
 Inputs     Field (focus, error, reveal), Chip, Stepper, Toggle, TickBox, FieldRow
-Loading    useBusy(active, label) -> full-screen FoodLoader overlay (src/busy.tsx); FullLoader
+Loading    useBusy(active, label) -> full-screen FoodLoader overlay (src/providers/BusyProvider/); FullLoader
 States     Banner, ErrorNote, ErrorState, Empty
 Feedback   useFeedback().notify(message, tone): a single queued toast
 Art        BrushShape, Sparkle, Squiggle, BowlPhoto, food clip-art
@@ -122,7 +122,7 @@ On the web, anything that sits above an absolutely positioned brush or blob is
 wrapped in `Above`. Without it, the browser paints the shape over the icon.
 
 **Loading has one look.** Anything that waits calls `useBusy(active, label)`.
-That shows the food line drawing (`src/components/FoodLoader.tsx`, redrawn from
+That shows the food line drawing (`src/components/illustrations/FoodLoader/`, redrawn from
 `assets/loading/Restaurant Food Loading.svg`) on a full-screen overlay, with
 the label underneath. `PrimaryButton` and `SecondaryButton` do this themselves
 when `loading` is set, using `loadingTitle` as the label.
@@ -157,16 +157,25 @@ alone can delete it.
 
 ## Sessions
 
-`src/auth.tsx` keeps the session in `AsyncStorage` and restores it on boot — the
-token is re-checked against the server (`GET /auth/me`) rather than trusted from
-disk, so a revoked session quietly drops you back to guest mode instead of
-failing requests with 401s. `src/api.ts` reads the token from a module-level
-holder, so no screen has to thread credentials around.
+`src/providers/AuthProvider/` restores the session on boot and re-checks it
+with the server (`GET /auth/me`) rather than trusting the disk.
+
+- **Storage**: on phones the session lives in the OS keychain / keystore
+  (`expo-secure-store`, via `src/services/sessionStorage.ts`); the web falls
+  back to localStorage. Sessions saved by older builds are moved over once.
+- **Refresh**: access tokens are short-lived. When a request gets a 401, the
+  API client (`src/api/client.ts`) asks the provider to trade the refresh token
+  for a new session (one refresh shared by every request that failed at the
+  same moment) and replays the request. Only if the refresh is rejected does
+  the user drop back to guest mode.
+- **Offline launch**: if the server can't be reached at launch, the stored
+  session is kept rather than signing the user out.
+- **Sign-out** clears the session, the plan on screen and the account's pantry.
 
 ## Configuration
 
 ```bash
-# apps/mobile/.env (optional)
+# apps/mobile/.env (optional; see .env.example)
 EXPO_PUBLIC_API_URL=http://192.168.1.5:3001   # for a phone on your LAN
 ```
 

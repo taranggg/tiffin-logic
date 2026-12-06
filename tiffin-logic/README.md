@@ -12,7 +12,7 @@ text (spec guardrail).
 
 | Spec requirement | Where it lives |
 | --- | --- |
-| Budget split by slot weights (1.0 / 1.5 / 0.5 / 1.5) | `packages/planner-engine/src/cost.ts` → `slotTargetsInr` |
+| Budget split by slot weights (1.0 / 1.5 / 0.5 / 1.5) | `packages/planner-engine/src/core/cost.ts` → `slotTargetsInr` |
 | Cost formula `Σ grams/1000 × price/kg × people × portion` | `cost.ts` → `recipeCostInr` |
 | Nutrition from IFCT 2017 per 100 g | `nutrition.ts` → `recipeNutritionPerServing` |
 | Filter: diet, appliances (all owned), slot, time, allergens | `filter.ts` |
@@ -249,41 +249,63 @@ app says so instead of padding the plan.
 
 ```
 tiffin-logic/
-├── package.json                  # npm workspaces (migrate to pnpm + Turborepo per spec)
-├── tools/db-verify.mts           # 22 checks against real Postgres (PGlite/WASM)
-├── apps/
-│   ├── mobile/                   # Expo app (SDK 58), a 13-screen journey with no router dependency
-│   │   ├── src/screens/          # welcome, planner, building, week, recipe, cook, swap, shop, chat, pantry, me
-│   │   ├── src/api.ts            # the only place that talks to the API
-│   │   └── e2e/smoke.mjs         # headless Chromium walkthrough + screenshots
-│   └── api/                      # NestJS API — thin layer over the engine
-│       ├── src/plans/            # POST /plans, GET /plans/:id, POST /plans/:id/swap
-│       │   ├── plans.repository.ts        # storage contract
-│       │   ├── in-memory-plans.repository.ts
-│       │   └── supabase-plans.repository.ts
-│       ├── src/recipes/          # recipe list + recipe page (cost & nutrition attached)
-│       ├── src/ingredients/      # Ranchi price + IFCT table
-│       └── test/                # app.test.ts + ai.test.ts (83 tests, supertest)
+├── package.json                    # npm workspaces + root scripts (verify = typecheck + tests + db)
+├── .github/workflows/ci.yml        # CI: typecheck, all tests, database checks, web build
+├── tools/db-verify.mts             # schema + seed + RLS checks on real Postgres (PGlite/WASM)
 ├── packages/
-│   └── planner-engine/           # shared types + maths — used by app AND API
+│   └── planner-engine/             # pure logic, zero I/O — used by the API (and mirrored by the app)
 │       ├── src/
-│       │   ├── types.ts          # mirrors spec Recipe format + DB tables
-│       │   ├── constants.ts      # slot weights, diet rules, labels
-│       │   ├── cost.ts           # cost formula, budget split, ₹71/meal hint
-│       │   ├── nutrition.ts      # IFCT maths, protein-per-rupee
-│       │   ├── filter.ts         # diet / appliance / time / allergen filters
-│       │   ├── scoring.ts        # per-user recipe scoring
-│       │   ├── grocery.ts        # pack-size rounding, pantry credit
-│       │   ├── planner.ts        # greedy build → repair → upgrade → report
-│       │   ├── demo.ts           # runnable scenarios
-│       │   └── data/             # ingredients (IFCT + Ranchi ₹) + recipes
-│       └── tests/planner.test.ts # 28 tests incl. every diet planning a fortnight
+│       │   ├── types/              # PlannerInput, Recipe, Ingredient, PlanResult…  (index.ts barrel)
+│       │   ├── constants/          # slot weights, diet rules, labels
+│       │   ├── data/               # 150 ingredients (IFCT + Ranchi ₹), 222 recipes
+│       │   ├── core/               # cost, nutrition, filter, scoring, grocery
+│       │   ├── planner/            # validate → build → repair → upgrade → report; swap
+│       │   ├── scripts/            # demo + seed.sql generator (not shipped in dist)
+│       │   └── index.ts            # the package's public API
+│       └── tests/                  # planner + guard tests (vitest)
+├── apps/
+│   ├── api/                        # NestJS — thin, hardened HTTP layer over the engine
+│   │   ├── src/
+│   │   │   ├── main.ts             # bootstrap: helmet, CORS, body limit, graceful shutdown
+│   │   │   ├── app.module.ts       # config, rate limits, error filter, request ids, modules
+│   │   │   ├── config/             # env → typed config; fails fast on bad values
+│   │   │   ├── common/             # Supabase REST client, exception filter, request-id middleware
+│   │   │   └── modules/            # one folder per feature, each with dto/, repositories/, index.ts
+│   │   │       ├── auth/  health/  recipes/  ingredients/
+│   │   │       └── plans/ households/  pantry/  ai/
+│   │   └── test/                   # supertest e2e + unit tests (hermetic; live tests opt-in)
+│   └── mobile/                     # Expo app (SDK 58)
+│       ├── index.ts                # registers src/app
+│       ├── src/
+│       │   ├── app/                # App (providers + fonts), Gate, Shell, route table
+│       │   ├── api/                # HTTP client (timeouts, token refresh), types, endpoints
+│       │   ├── config/             # build-time env (EXPO_PUBLIC_API_URL)
+│       │   ├── providers/          # Auth, AppState, Busy, Feedback, Celebrate — one folder each
+│       │   ├── components/         # design system: <group>/<Component>/{Component.tsx,index.ts}
+│       │   │   ├── primitives/ layout/ typography/ media/ buttons/ forms/
+│       │   │   └── display/ overlays/ feedback/ illustrations/ navigation/ plan/
+│       │   ├── screens/            # <Name>Screen/{<Name>Screen.tsx,index.ts}
+│       │   ├── hooks/              # useShake, usePersisted, useReducedMotion, useVoice
+│       │   ├── services/           # storage, secure session storage, haptics, reminders, local lists
+│       │   ├── logic/              # pure, React-free rules (journey, validation, plan maths…)
+│       │   ├── i18n/               # English/Hindi copy hook
+│       │   ├── theme/              # tokens (colour, type, space, motion) + layout constants
+│       │   ├── constants/          # icon set, bundled food photos
+│       │   └── utils/              # formatting (₹, grams, slots)
+│       ├── tests/                  # vitest: logic, formatting, API client
+│       ├── e2e/smoke.mjs           # headless Chromium walkthrough + screenshots
+│       └── server.mjs              # static host + API proxy for the web build
 └── database/
-    ├── schema.sql                # 19 tables, indexes, RLS — verified on real Postgres
-    ├── seed.sql                  # generated from the engine's data tables
-    ├── DATA.md                   # where every price came from + what the flags guarantee
-    └── README.md                 # how to apply to Supabase + schema notes
+    ├── schema.sql                  # tables, indexes, RLS (idempotent)
+    ├── seed.sql                    # GENERATED from the engine's data tables
+    └── migrations/                 # dated, re-runnable changes
 ```
+
+Every folder exposes its public surface through an `index.ts`. Code outside a
+folder imports from that index, never from a file deep inside it. Inside a
+package or app, the same rule applies one level down: a component imports
+another component's folder (`../../buttons/PrimaryButton`), and screens import
+the whole kit (`../../components`).
 
 ## Next steps (in spec order)
 

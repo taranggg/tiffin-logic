@@ -8,3 +8,7 @@ dist
 apps/api/.db-password
 web-build
 .expo
+.env.*
+!.env.example
+coverage
+*.tsbuildinfo

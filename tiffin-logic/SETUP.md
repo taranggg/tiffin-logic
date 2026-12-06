@@ -128,6 +128,12 @@ In the dashboard: **SQL Editor → New query**, paste and run, **in this order**
 2. `database/seed.sql` — 150 ingredients with IFCT nutrition + Ranchi prices, 222 recipes, 1,452 recipe-ingredient rows (also idempotent)
 3. `database/migrations/2026-12-06-households.sql`
 4. `database/migrations/2026-12-06-ingredient-flags.sql`
+5. `database/migrations/2026-12-07-household-rls-recursion.sql` — fixes the
+   household policies, which made Postgres refuse every signed-in read of
+   `household_members`, `plans` and `household_invites` with "infinite
+   recursion detected in policy". (The API uses the service role, which skips
+   RLS, so it did not notice; any client reading with a user token did.)
+   A fresh `schema.sql` already includes this fix.
 
 > A brand-new Supabase project already has an `auth` schema, which is what
 > `schema.sql` expects. If you run it against plain Postgres instead, stub
@@ -142,7 +148,8 @@ home connections. Use the pooler shown in **Project Settings → Database**:
 psql "postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres" \
   -f database/schema.sql -f database/seed.sql \
   -f database/migrations/2026-12-06-households.sql \
-  -f database/migrations/2026-12-06-ingredient-flags.sql
+  -f database/migrations/2026-12-06-ingredient-flags.sql \
+  -f database/migrations/2026-12-07-household-rls-recursion.sql
 ```
 
 Check it worked: `select count(*) from recipes;` → **222**, `select count(*) from ingredients;` → **150**.

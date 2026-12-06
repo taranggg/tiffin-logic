@@ -95,6 +95,24 @@ describe('Tiffin Logic API', () => {
     expect(res.status).toBe(400);
   });
 
+  it('POST /plans with own market prices → bill uses them; nonsense prices → 400', async () => {
+    const ok = await request(app.getHttpServer())
+      .post('/plans')
+      .send({ ...specExample, price_overrides: { onion: 55 } });
+    expect(ok.status).toBe(201);
+    createdPlanIds.push(ok.body.id);
+    const onion = ok.body.grocery_list.find((g: { ingredient_id: string }) => g.ingredient_id === 'onion');
+    if (onion) {
+      expect(onion.price_per_kg_inr).toBe(55);
+      expect(onion.own_price).toBe(true);
+    }
+
+    for (const bad of [{ onion: 0 }, { onion: -3 }, { onion: '55' }, { 'Onion!': 55 }, []]) {
+      const res = await request(app.getHttpServer()).post('/plans').send({ ...specExample, price_overrides: bad });
+      expect(res.status).toBe(400);
+    }
+  });
+
   it('GET /recipes?diet=veg&slot=breakfast → only veg breakfast recipes', async () => {
     const res = await request(app.getHttpServer()).get('/recipes?diet=veg&slot=breakfast');
     expect(res.status).toBe(200);

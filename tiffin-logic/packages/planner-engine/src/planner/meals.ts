@@ -1,4 +1,4 @@
-import { effectivePeople, recipeCostInr } from '../core/cost.js';
+import { effectivePeople, pricePerKgInr, recipeCostInr } from '../core/cost.js';
 import { filterRecipesForSlot } from '../core/filter.js';
 import { recipeNutritionPerServing } from '../core/nutrition.js';
 import { INGREDIENT_MAP } from '../data/ingredients.js';
@@ -16,7 +16,7 @@ export function makeMeal(day: number, slot: MealSlot, recipe: Recipe, input: Pla
     recipe_id: recipe.id,
     recipe_name: recipe.name,
     servings: people,
-    cost_inr: Math.round(recipeCostInr(recipe, people)),
+    cost_inr: Math.round(recipeCostInr(recipe, people, input.price_overrides)),
     nutrition: recipeNutritionPerServing(recipe),
     time_min: recipe.time_min,
     is_weekend: isWeekend(input, day),
@@ -38,7 +38,7 @@ export function pantryValueUsed(meals: PlannedMeal[], input: PlannerInput): numb
   for (const [id, grams] of needed.entries()) {
     const ing = INGREDIENT_MAP[id];
     const fromPantry = Math.min(grams, input.pantry[id] ?? 0);
-    if (ing && fromPantry > 0) value += (fromPantry / 1000) * ing.price_per_kg_inr;
+    if (ing && fromPantry > 0) value += (fromPantry / 1000) * pricePerKgInr(id, input.price_overrides);
   }
   return value;
 }

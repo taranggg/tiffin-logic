@@ -30,6 +30,12 @@ export interface PlannerInput {
   packed_lunch?: boolean;
   /** Max times one dish may repeat in a slot. Default 2 (spec: variety). */
   max_repeats_per_recipe?: number;
+  /**
+   * The user's own current market prices: ingredient id → ₹ per kg. Wins over
+   * the city price table wherever cost is worked out (meals, scoring, the
+   * shopping bill and pantry value). Unknown ids and non-positive values are ignored.
+   */
+  price_overrides?: Record<string, number>;
   /** Default 'Ranchi'. */
   city?: string;
   /** 1-based day numbers that are weekends (for time limits). Default: the last 2 days. */

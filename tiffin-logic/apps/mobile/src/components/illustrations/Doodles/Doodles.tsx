@@ -13,6 +13,38 @@ import { colors } from '../../../theme';
 /* Brush stroke                                                        */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/* Stretch-to-box SVG                                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Draws `children` (paths in a `viewBox` coordinate space) stretched to fill
+ * its box. The box is measured and the Svg gets pixel sizes: on iOS/Android,
+ * react-native-svg's `width="100%"` inside an absolutely filled view can size
+ * itself from the viewBox instead of the box, so a 200×56 brush behind a
+ * button grew into a screen-tall blob. Nothing draws until the size is known.
+ */
+function StretchSvg({ viewBox, style, children }: { viewBox: string; style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    const w = Math.round(width);
+    const h = Math.round(height);
+    setSize((prev) => (prev && prev.w === w && prev.h === h ? prev : { w, h }));
+  };
+  return (
+    <View pointerEvents="none" onLayout={onLayout} style={style}>
+      {size && size.w > 0 && size.h > 0 ? (
+        <Svg width={size.w} height={size.h} viewBox={viewBox} preserveAspectRatio="none">
+          {children}
+        </Svg>
+      ) : null}
+    </View>
+  );
+}
+
+const FILL = { position: 'absolute' as const, top: 0, left: 0, right: 0, bottom: 0 };
+
 /**
  * Three hand-tuned dry-brush silhouettes. Drawn in a 200×56 box and stretched
  * to fit; the ragged ends and soft wobble survive stretching because they are
@@ -37,11 +69,9 @@ export function BrushShape({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, style]}>
-      <Svg width="100%" height="100%" viewBox="0 0 200 56" preserveAspectRatio="none">
-        <Path d={BRUSH_PATHS[variant]} fill={color} />
-      </Svg>
-    </View>
+    <StretchSvg viewBox="0 0 200 56" style={[FILL, style]}>
+      <Path d={BRUSH_PATHS[variant]} fill={color} />
+    </StretchSvg>
   );
 }
 
@@ -184,26 +214,22 @@ export function Blob({
   style?: StyleProp<ViewStyle>;
 }) {
   return (
-    <View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, style]}>
-      <Svg width="100%" height="100%" viewBox="0 0 110 62" preserveAspectRatio="none">
-        <Path d={BLOB_PATHS[variant]} fill={color} />
-      </Svg>
-    </View>
+    <StretchSvg viewBox="0 0 110 62" style={[FILL, style]}>
+      <Path d={BLOB_PATHS[variant]} fill={color} />
+    </StretchSvg>
   );
 }
 
 /** The big teal swoosh behind the welcome illustration. */
 export function HeroSwoosh({ color = colors.teal, style }: { color?: string; style?: StyleProp<ViewStyle> }) {
   return (
-    <View pointerEvents="none" style={[{ position: 'absolute' }, style]}>
-      <Svg width="100%" height="100%" viewBox="0 0 300 200" preserveAspectRatio="none">
-        <Path
-          d="M300 10 C 250 -6, 190 12, 150 40 C 110 66, 70 64, 40 90 C 6 120, 10 170, 60 186 C 120 204, 220 196, 300 188 Z"
-          fill={color}
-          opacity={0.88}
-        />
-      </Svg>
-    </View>
+    <StretchSvg viewBox="0 0 300 200" style={[{ position: 'absolute' }, style]}>
+      <Path
+        d="M300 10 C 250 -6, 190 12, 150 40 C 110 66, 70 64, 40 90 C 6 120, 10 170, 60 186 C 120 204, 220 196, 300 188 Z"
+        fill={color}
+        opacity={0.88}
+      />
+    </StretchSvg>
   );
 }
 
@@ -231,10 +257,8 @@ export function ReceiptEdge({ color = colors.surface, style }: { color?: string;
 /** Wavy bottom edge laid over a hero photo so it melts into the page. */
 export function WaveEdge({ color = colors.paper, height = 28, style }: { color?: string; height?: number; style?: StyleProp<ViewStyle> }) {
   return (
-    <View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, bottom: -1, height }, style]}>
-      <Svg width="100%" height="100%" viewBox="0 0 400 30" preserveAspectRatio="none">
-        <Path d="M0 18 C 60 4, 110 26, 180 16 C 250 6, 300 2, 340 12 C 365 18, 385 14, 400 6 L 400 30 L 0 30 Z" fill={color} />
-      </Svg>
-    </View>
+    <StretchSvg viewBox="0 0 400 30" style={[{ position: 'absolute', left: 0, right: 0, bottom: -1, height }, style]}>
+      <Path d="M0 18 C 60 4, 110 26, 180 16 C 250 6, 300 2, 340 12 C 365 18, 385 14, 400 6 L 400 30 L 0 30 Z" fill={color} />
+    </StretchSvg>
   );
 }

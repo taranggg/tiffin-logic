@@ -47,3 +47,40 @@ describe('new appliances', () => {
     expect(without.meals.some((m) => m.recipe_id.startsWith('wg_'))).toBe(false);
   });
 });
+
+describe('user market prices', () => {
+  const input: PlannerInput = {
+    budget_inr: 3000,
+    duration_days: 7,
+    slots: ['lunch', 'dinner'],
+    adults: 1,
+    children: 0,
+    appliances: ['stove', 'pressure_cooker'],
+    diet: 'veg',
+    goal: 'balanced',
+  };
+
+  it('an own price replaces the table price on the shopping bill', () => {
+    const base = buildPlan(input);
+    const item = base.grocery_list.find((g) => g.qty_to_buy_g > 0)!;
+    const doubled = item.price_per_kg_inr! * 2;
+    const mine = buildPlan({ ...input, price_overrides: { [item.ingredient_id]: doubled } });
+    const same = mine.grocery_list.find((g) => g.ingredient_id === item.ingredient_id);
+    if (!same) return; // the planner may pick around a pricier item: that is the point
+    expect(same.own_price).toBe(true);
+    expect(same.price_per_kg_inr).toBe(doubled);
+    expect(same.cost_inr).toBe(Math.round((same.qty_to_buy_g / 1000) * doubled));
+  });
+
+  it('items without an own price keep the table price', () => {
+    const plan = buildPlan({ ...input, price_overrides: { rice: 90 } });
+    for (const g of plan.grocery_list) {
+      if (g.ingredient_id !== 'rice') expect(g.own_price).toBe(false);
+    }
+  });
+
+  it('rejects nonsense prices', () => {
+    expect(() => buildPlan({ ...input, price_overrides: { rice: -5 } })).toThrow(/price_overrides/);
+    expect(() => buildPlan({ ...input, price_overrides: { rice: 0 } })).toThrow(/price_overrides/);
+  });
+});

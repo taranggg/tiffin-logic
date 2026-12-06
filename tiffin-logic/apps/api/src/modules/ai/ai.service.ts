@@ -223,7 +223,7 @@ export class AiService {
       pool[slot] = filterRecipesForSlot(RECIPES, plan.input as PlannerInput, slot, false).map((recipe) => ({
         recipe_id: recipe.id,
         name: recipe.name,
-        cost_per_person_inr: recipeCostPerPersonInr(recipe),
+        cost_per_person_inr: recipeCostPerPersonInr(recipe, (plan.input as PlannerInput).price_overrides),
         protein_g: recipeNutritionPerServing(recipe).protein_g,
         time_min: recipe.time_min,
       }));

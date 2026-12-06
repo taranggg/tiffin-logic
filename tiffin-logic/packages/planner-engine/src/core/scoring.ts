@@ -47,7 +47,7 @@ export function scoreRecipes(
 ): ScoredRecipe[] {
   return recipes
     .map((recipe) => {
-      const costPP = recipeCostPerPersonInr(recipe);
+      const costPP = recipeCostPerPersonInr(recipe, input.price_overrides);
       const nutrition = recipeNutritionPerServing(recipe);
       let score = 0;
 

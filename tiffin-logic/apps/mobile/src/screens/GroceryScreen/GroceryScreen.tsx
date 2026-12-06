@@ -203,13 +203,18 @@ export function GroceryScreen() {
                         style={styles.itemRow}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: done }}
-                        accessibilityLabel={`${item.name}, ${gramsWeight(item.qty_to_buy_g)}, ${rupees(item.cost_inr)}`}
+                        accessibilityLabel={`${item.name}, ${gramsWeight(item.qty_to_buy_g)}, ${rupees(item.cost_inr)}${item.own_price ? ', at your price' : ''}`}
                         testID={`item-${item.ingredient_id}`}
                       >
                         <TickBox checked={done} onPress={() => toggleBought(item.ingredient_id)} label={`Bought ${item.name}`} size={18} />
                         <Text style={[styles.itemName, done && styles.itemDone]} numberOfLines={1}>
                           {item.name} <Text style={styles.itemQty}>— {gramsWeight(item.qty_to_buy_g)}</Text>
                         </Text>
+                        {item.own_price ? (
+                          <View style={styles.ownTag}>
+                            <Text style={styles.ownTagText}>your price</Text>
+                          </View>
+                        ) : null}
                         <Text style={[styles.itemCost, done && styles.costDone]}>{rupees(item.cost_inr)}</Text>
                       </Pressable>
                     );
@@ -266,6 +271,8 @@ const styles = StyleSheet.create({
   itemQty: { fontFamily: font.body, color: colors.inkSoft },
   itemDone: { color: colors.inkFaint },
   itemCost: { ...type.moneySm, fontSize: 14 },
+  ownTag: { backgroundColor: colors.tealMist, borderRadius: radius.pill, paddingHorizontal: 6, paddingVertical: 1, marginRight: 6 },
+  ownTagText: { fontFamily: font.bodyBold, fontSize: 11, color: colors.tealDark },
   costDone: { textDecorationLine: 'line-through', color: colors.inkFaint },
   pantryNote: { ...type.caption, marginTop: 2 },
   allHidden: { ...type.small, textAlign: 'center', paddingVertical: space.lg },

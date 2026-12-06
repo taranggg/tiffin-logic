@@ -52,6 +52,35 @@ function IsPantryMap(options?: ValidationOptions) {
     });
 }
 
+/** `{ ingredient_id: ₹ per kg }`: the user's own market prices, bounded like the pantry. */
+function IsPriceMap(options?: ValidationOptions) {
+  return (object: object, propertyName: string) =>
+    registerDecorator({
+      name: 'isPriceMap',
+      target: object.constructor,
+      propertyName,
+      options: {
+        message: `price_overrides must map up to ${PLAN_BOUNDS.maxPriceItems} ingredient ids to a price per kg between ₹1 and ₹${PLAN_BOUNDS.maxPricePerKg}`,
+        ...options,
+      },
+      validator: {
+        validate(value: unknown) {
+          if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+          const entries = Object.entries(value as Record<string, unknown>);
+          if (entries.length > PLAN_BOUNDS.maxPriceItems) return false;
+          return entries.every(
+            ([key, price]) =>
+              /^[a-z0-9_]{1,64}$/.test(key) &&
+              typeof price === 'number' &&
+              Number.isFinite(price) &&
+              price >= 1 &&
+              price <= PLAN_BOUNDS.maxPricePerKg,
+          );
+        },
+      },
+    });
+}
+
 /**
  * Planner form input (spec: 10 questions; first 7 required).
  * Mirrors PlannerInput from @tiffin-logic/planner-engine — the engine
@@ -106,6 +135,10 @@ export class CreatePlanDto {
   @IsOptional()
   @IsPantryMap()
   pantry?: Record<string, number>;
+
+  @IsOptional()
+  @IsPriceMap()
+  price_overrides?: Record<string, number>;
 
   @IsOptional()
   @IsArray()

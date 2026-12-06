@@ -21,6 +21,7 @@ export function FieldRow({
   style,
   testID,
   trailing = 'caret',
+  valueLabel,
 }: {
   icon?: React.ReactNode;
   label: string;
@@ -34,11 +35,17 @@ export function FieldRow({
   testID?: string;
   /** What the trailing mark says: a caret opens something here, a pencil goes off to edit it. */
   trailing?: 'caret' | 'edit';
+  /** Spoken value when `value` is a node (e.g. a shortened list): the full text. */
+  valueLabel?: string;
 }) {
+  const spoken = valueLabel ?? (typeof value === 'string' ? value : undefined);
   const row = (
     <View style={styles.fieldRowInner}>
-      <View style={{ flexShrink: 1 }}>
-        <Text style={styles.fieldLabel}>{label}</Text>
+      {/* The label never gives up width: the value truncates instead. */}
+      <View style={{ flexShrink: 0, marginRight: space.md }}>
+        <Text style={styles.fieldLabel} numberOfLines={1}>
+          {label}
+        </Text>
         {underline ? <Squiggle width={62} style={{ marginTop: -1 }} /> : null}
       </View>
       <View style={styles.flex} />
@@ -62,7 +69,7 @@ export function FieldRow({
           <Pressable
             onPress={onPress}
             accessibilityRole="button"
-            accessibilityLabel={`${label}${typeof value === 'string' ? `: ${value}` : ''}`}
+            accessibilityLabel={`${label}${spoken ? `: ${spoken}` : ''}`}
             accessibilityState={{ expanded: !!open }}
             style={({ pressed }) => pressed && { opacity: 0.6 }}
           >

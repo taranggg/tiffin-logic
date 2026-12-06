@@ -4,7 +4,7 @@ import type { Diet, Goal, PlanInput, Slot } from '../../api';
 import { useApp, useAuth } from '../../providers';
 import { Banner, BrushLabel, IdliStand, WetGrinder, Chip, FieldRow, InlineError, IconButton, MascotSays, type Mood, PrimaryButton, ProgressBar, Screen, Stepper, Tap } from '../../components';
 import { useShake, useVoice } from '../../hooks';
-import { DIET_SHORT, GOAL_LABEL, daysLabel, peopleLabel, rupees } from '../../utils';
+import { DIET_SHORT, GOAL_LABEL, SHORT_APPLIANCE, daysLabel, peopleLabel, rupees } from '../../utils';
 import { haptic } from '../../services';
 import { DIET_HI, GOAL_HI, useT, type Key } from '../../i18n';
 import { parseSpokenRupees, LIMITS, QUESTIONS, budgetTightness, firstInvalidStep, hasErrors, parseRupees, perMealPreview, questionIndex, stepErrors, validatePlanner, type FieldErrors, type PlannerDraft, type Question } from '../../logic';
@@ -131,6 +131,11 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
   const perMeal = perMealPreview(form.budget, form.days, form.slots.length, people);
   const tight = budgetTightness(perMeal);
   const pantryCount = Object.keys(pantry).length;
+  // Grid order (most common first), so the two shown in the review are the familiar ones.
+  const kitchenOwned = APPLIANCES.filter((a) => form.appliances.includes(a));
+  const kitchenNames = kitchenOwned.map((a) => t(`appliance.${a}` as Key));
+  // One-word names ("Stove", "Cooker") so two fit beside the "+N" pill.
+  const kitchenShort = lang === 'hi' ? kitchenNames : kitchenOwned.map((a) => SHORT_APPLIANCE[a] ?? t(`appliance.${a}` as Key));
 
   // Slide the question in from the side we're moving towards.
   const enter = useRef(new Animated.Value(1)).current;
@@ -488,7 +493,8 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
               <FieldRow
                 icon={<CookingPot size={22} color={colors.red} />}
                 label={t('planner.row.kitchen')}
-                value={form.appliances.length ? form.appliances.map((a) => t(`appliance.${a}` as Key)).join(', ') : t('planner.nonePicked')}
+                value={kitchenNames.length ? <ShortList items={kitchenShort} /> : t('planner.nonePicked')}
+                valueLabel={kitchenNames.join(', ')}
                 trailing="edit" onPress={() => edit('kitchen')}
                 error={errors.appliances}
               />
@@ -620,6 +626,26 @@ function CustomDays({
   );
 }
 
+/**
+ * A long list squeezed into one review row: the first `show` items, then a
+ * "+N" pill for the rest. The full list is on the edit screen one tap away.
+ */
+function ShortList({ items, show = 2 }: { items: string[]; show?: number }) {
+  const extra = items.length - show;
+  return (
+    <View style={styles.shortList}>
+      <Text style={styles.shortListText} numberOfLines={1}>
+        {items.slice(0, show).join(', ')}
+      </Text>
+      {extra > 0 ? (
+        <View style={styles.morePill}>
+          <Text style={styles.morePillText}>+{extra}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 function OptionRow({ icon, title, line, on, onPress, testID }: { icon: React.ReactNode; title: string; line: string; on: boolean; onPress: () => void; testID?: string }) {
   return (
     <Tap
@@ -716,6 +742,10 @@ const styles = StyleSheet.create({
   radioOn: { backgroundColor: colors.teal, borderColor: colors.teal },
 
   review: { marginTop: -space.sm },
+  shortList: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, gap: 6 },
+  shortListText: { fontFamily: font.bodyBold, fontSize: 15.5, color: colors.ink, flexShrink: 1, textAlign: 'right' },
+  morePill: { backgroundColor: colors.tealMist, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 1, borderWidth: 1, borderColor: colors.teal },
+  morePillText: { fontFamily: font.bodyBold, fontSize: 13, color: colors.tealDark, fontVariant: ['tabular-nums'] },
   rupeeIcon: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.amber, alignItems: 'center', justifyContent: 'center' },
   rupeeGlyph: { fontFamily: font.bodyBold, fontSize: 14, color: colors.white, marginTop: -1 },
 

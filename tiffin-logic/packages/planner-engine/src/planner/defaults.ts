@@ -4,6 +4,8 @@ import type { PlannerInput } from '../types/index.js';
 /** Hard limits on what the engine will plan. Callers (API DTOs, AI edits) validate first; this is the backstop. */
 export const PLANNER_LIMITS = {
   maxDays: 366,
+  /** A user-entered ₹/kg above this is a typo, not a price. */
+  maxPricePerKg: 500_000,
   maxPeople: 100,
 } as const;
 
@@ -38,6 +40,15 @@ export function assertPlannableInput(input: PlannerInput): void {
     fail('appliances contains an unknown appliance');
   }
   if (!(input.diet in DIET_COMPATIBILITY)) fail('diet is not a known diet');
+  if (input.price_overrides !== undefined) {
+    const p = input.price_overrides;
+    if (!p || typeof p !== 'object' || Array.isArray(p)) fail('price_overrides must map ingredient ids to ₹ per kg');
+    for (const v of Object.values(p)) {
+      if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0 || v > PLANNER_LIMITS.maxPricePerKg) {
+        fail(`price_overrides values must be ₹ per kg between 1 and ${PLANNER_LIMITS.maxPricePerKg}`);
+      }
+    }
+  }
 }
 
 function defaultWeekendDays(durationDays: number): number[] {

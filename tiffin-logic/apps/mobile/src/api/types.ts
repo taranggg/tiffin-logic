@@ -34,6 +34,10 @@ export interface GroceryItem {
   packs: number;
   pack_size_g: number;
   cost_inr: number;
+  /** ₹/kg this item was priced at. */
+  price_per_kg_inr?: number;
+  /** True when that price is the user's own market price. */
+  own_price?: boolean;
 }
 
 export interface Budget {
@@ -62,6 +66,8 @@ export interface PlanInput {
   diet: Diet;
   goal?: Goal;
   pantry?: Record<string, number>;
+  /** The user's own market prices: ingredient id → ₹ per kg. */
+  price_overrides?: Record<string, number>;
   cuisines?: string[];
   city?: string;
   /** Share this plan with your household (set from the "Share with family" toggle). */

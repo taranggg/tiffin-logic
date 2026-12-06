@@ -32,5 +32,8 @@ export const PLAN_BOUNDS = {
   maxChildren: 30,
   maxPantryItems: 200,
   maxPantryGrams: 20_000,
+  maxPriceItems: 200,
+  /** ₹ per kg; matches the engine's ceiling. */
+  maxPricePerKg: 500_000,
   maxListItems: 50,
 } as const;

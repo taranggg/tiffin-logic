@@ -2,14 +2,22 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api, type IngredientInfo } from '../../api';
 import { useApp, useAuth, useFeedback } from '../../providers';
-import { Above, Banner, Blob, Sparkle, WavyRule, Chip, ErrorNote, FadeIn, InlineError, IngredientArt, Sprig, PrimaryButton, Screen, Sheet, SkeletonRows, Tap, TealBrushButton, TextLink, TopBar } from '../../components';
+import { Above, Banner, Blob, Sparkle, WavyRule, Chip, ErrorNote, FadeIn, InlineError, IngredientArt, Sprig, PrimaryButton, Screen, SecondaryButton, Sheet, SkeletonRows, Tap, TealBrushButton, TextLink, TopBar } from '../../components';
 import { WEB_INPUT_RESET, colors, font, radius, space, type } from '../../theme';
-import { gramsWeight } from '../../utils';
-import { Camera, CaretDown, CloudCheck, Jar, Lock, MagnifyingGlass, Microphone, Minus, Plus, Trash } from '../../constants';
+import { gramsWeight, rupees } from '../../utils';
+import { ArrowCounterClockwise, Camera, CaretDown, CloudCheck, Jar, Lock, MagnifyingGlass, Microphone, Minus, Plus, Tag, Trash } from '../../constants';
 import { friendly, clampPantry } from '../../logic';
 import { useVoice } from '../../hooks';
 
 const QUICK_GRAMS = [250, 500, 1000, 2000];
+/** Same ceiling as the API: anything above is a typo, not a price. */
+const MAX_PRICE_PER_KG = 500_000;
+
+/** "55", "55.5", "₹ 55" → 55; anything else → NaN. */
+function parsePrice(text: string): number {
+  const clean = text.replace(/[₹,\s]/g, '');
+  return /^\d+(\.\d{1,2})?$/.test(clean) ? Number(clean) : NaN;
+}
 
 /**
  * 07 · Pantry — "Use what you already have."
@@ -17,7 +25,7 @@ const QUICK_GRAMS = [250, 500, 1000, 2000];
  * app memory and travels with the next plan.
  */
 export function PantryScreen() {
-  const { pantry: value, setPantry, plan, go } = useApp();
+  const { pantry: value, setPantry, prices, setPrices, plan, go } = useApp();
   const { user } = useAuth();
   const signedIn = !!user;
   const { notify } = useFeedback();
@@ -25,7 +33,11 @@ export function PantryScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
-  const [sheet, setSheet] = useState<'none' | 'browse' | 'words'>('none');
+  const [sheet, setSheet] = useState<'none' | 'browse' | 'words' | 'price'>('none');
+  /** Price sheet: which ingredient is being priced (null = still picking one), and the typed ₹/kg. */
+  const [priceFor, setPriceFor] = useState<string | null>(null);
+  const [priceText, setPriceText] = useState('');
+  const [priceError, setPriceError] = useState<string | null>(null);
   const [wordsMode, setWordsMode] = useState<'voice' | 'fridge'>('voice');
   const [editing, setEditing] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -34,7 +46,8 @@ export function PantryScreen() {
   const [parsing, setParsing] = useState(false);
   const [grams, setGrams] = useState(500);
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle');
-  const [changed, setChanged] = useState(false);
+  /** What changed since the plan was built, so the banner can say why to rebuild. */
+  const [changed, setChanged] = useState<'pantry' | 'prices' | null>(null);
   const [attempt, setAttempt] = useState(0);
   const savedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const voice = useVoice((text) => setPhrase((p) => (p ? `${p}, ${text}` : text)));
@@ -70,7 +83,7 @@ export function PantryScreen() {
   const persist = async (next: Record<string, number>) => {
     const previous = value;
     setPantry(next);
-    setChanged(true);
+    setChanged('pantry');
     if (!signedIn) return true;
     setSaveState('saving');
     setSaveError(null);
@@ -135,6 +148,50 @@ export function PantryScreen() {
     }
   };
 
+  const priceRows = useMemo(
+    () =>
+      Object.entries(prices)
+        .map(([id, perKg]) => ({ id, perKg, info: byId.get(id) }))
+        .sort((a, b) => (a.info?.name ?? a.id).localeCompare(b.info?.name ?? b.id)),
+    [prices, byId],
+  );
+
+  /** Open the price sheet, either on one ingredient or on the picker. */
+  const openPrice = (id: string | null) => {
+    setPriceFor(id);
+    setPriceText(id && prices[id] ? String(prices[id]) : '');
+    setPriceError(null);
+    setQuery('');
+    setEditing(null);
+    setSheet('price');
+  };
+
+  const savePrice = () => {
+    if (!priceFor) return;
+    const perKg = parsePrice(priceText);
+    if (!Number.isFinite(perKg) || perKg < 1) {
+      setPriceError('Enter what you pay per kg, for example 60.');
+      return;
+    }
+    if (perKg > MAX_PRICE_PER_KG) {
+      setPriceError(`That looks too high. Prices go up to ${rupees(MAX_PRICE_PER_KG)} per kg.`);
+      return;
+    }
+    setPrices({ ...prices, [priceFor]: perKg });
+    setChanged('prices');
+    notify(`${nameOf(priceFor)} set to ${rupees(perKg)}/kg`, 'success');
+    setSheet('none');
+  };
+
+  const clearPrice = (id: string) => {
+    const next = { ...prices };
+    delete next[id];
+    setPrices(next);
+    setChanged('prices');
+    notify(`${nameOf(id)} back to the market rate`, 'info');
+    setSheet('none');
+  };
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = q ? catalogue.filter((i) => i.name.toLowerCase().includes(q) || i.id.includes(q) || i.hindi_name?.toLowerCase().includes(q)) : catalogue;
@@ -161,11 +218,12 @@ export function PantryScreen() {
       <View style={styles.head}>
         <Jar size={46} color={colors.ink} />
         <View style={{ flex: 1 }}>
-          <View style={styles.titleRow}>
+          {/* Title in a column (not a row with the sparkle): Android measured it too narrow in a row and clipped "Pantry". */}
+          <View style={styles.titleWrap}>
             <Text style={styles.title} accessibilityRole="header">
               My Pantry
             </Text>
-            <Sparkle size={20} style={{ marginLeft: 4, marginTop: -2 }} />
+            <Sparkle size={20} style={styles.titleSparkle} />
           </View>
           <Text style={styles.sub}>Keep track of what you already have, so we plan smarter.</Text>
         </View>
@@ -186,10 +244,10 @@ export function PantryScreen() {
       {changed && plan ? (
         <Banner
           tone="info"
-          message="Your pantry changed. Rebuild your week so we use these first."
+          message={changed === 'prices' ? 'Your prices changed. Rebuild your week to cost it at your market.' : 'Your pantry changed. Rebuild your week so we use these first.'}
           action="Rebuild my week"
           onAction={() => go({ name: 'planner', step: 'review' })}
-          onClose={() => setChanged(false)}
+          onClose={() => setChanged(null)}
           style={{ marginBottom: space.md }}
         />
       ) : null}
@@ -248,6 +306,7 @@ export function PantryScreen() {
                       <Plus size={16} color={colors.tealDark} weight="bold" />
                     </Tap>
                     <View style={{ flex: 1 }} />
+                    <TextLink title="Price" onPress={() => openPrice(row.id)} color={colors.tealDark} icon={<Tag size={16} color={colors.tealDark} weight="bold" />} testID={`pantry-price-${row.id}`} />
                     <TextLink title="Remove" onPress={() => void remove(row.id)} color={colors.red} icon={<Trash size={16} color={colors.red} weight="bold" />} />
                   </View>
                 </View>
@@ -257,7 +316,7 @@ export function PantryScreen() {
           );
         })}
 
-      <TealBrushButton title="Add item" onPress={() => setSheet('browse')} icon={<Plus size={20} color={colors.white} weight="bold" />} style={{ marginTop: space.xl, minWidth: 210 }} testID="pantry-add" />
+      <TealBrushButton title="Add item" onPress={() => setSheet('browse')} icon={<Plus size={16} color={colors.white} weight="bold" />} style={{ marginTop: space.xl, minWidth: 210 }} testID="pantry-add" />
 
       <View style={styles.tiles}>
         <Tap onPress={() => openWords('fridge')} style={styles.tile} accessibilityLabel="Scan fridge, type what you see" scaleTo={0.95}>
@@ -279,6 +338,122 @@ export function PantryScreen() {
           </Above>
         </Tap>
       </View>
+
+      {/* Prices at your market */}
+      <View style={styles.prices} testID="pantry-prices">
+        <View style={styles.pricesHead}>
+          <View style={styles.pricesIcon}>
+            <Tag size={20} color={colors.amberDark} weight="duotone" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.pricesTitle} accessibilityRole="header">
+              Prices at your market
+            </Text>
+            <Text style={styles.pricesSub}>Paying more or less than our Ranchi rates? Set what you pay and your next plan is costed with it.</Text>
+          </View>
+        </View>
+        {priceRows.map((p) => {
+          const market = p.info?.price_per_kg_inr;
+          return (
+            <Tap key={p.id} onPress={() => openPrice(p.id)} style={styles.priceRow} scaleTo={0.98} accessibilityLabel={`${p.info?.name ?? p.id}: your price ${rupees(p.perKg)} per kg. Change it`} testID={`price-row-${p.id}`}>
+              <IngredientArt id={p.id} name={p.info?.name} section={p.info?.shop_section} size={36} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.priceName} numberOfLines={1}>
+                  {p.info?.name ?? p.id}
+                </Text>
+                {market ? <Text style={styles.priceMarket}>Ranchi rate {rupees(market)}/kg</Text> : null}
+              </View>
+              <View style={styles.pricePill}>
+                <Text style={styles.pricePillText}>{rupees(p.perKg)}/kg</Text>
+              </View>
+            </Tap>
+          );
+        })}
+        <SecondaryButton title={priceRows.length ? 'Set another price' : 'Set a price'} onPress={() => openPrice(null)} icon={<Tag size={18} color={colors.tealDark} weight="bold" />} compact style={styles.priceBtn} testID="price-add" />
+      </View>
+
+      {/* Price: pick an item, then type what you pay */}
+      <Sheet visible={sheet === 'price'} onClose={() => setSheet('none')} title={priceFor ? `Price of ${nameOf(priceFor)}` : 'Which item?'}>
+        {priceFor ? (
+          <>
+            <View style={styles.priceHero}>
+              <IngredientArt id={priceFor} name={byId.get(priceFor)?.name} section={byId.get(priceFor)?.shop_section} size={48} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.priceName}>{nameOf(priceFor)}</Text>
+                {byId.get(priceFor) ? <Text style={styles.priceMarket}>Our Ranchi rate: {rupees(byId.get(priceFor)!.price_per_kg_inr)}/kg</Text> : null}
+              </View>
+            </View>
+            <Text style={styles.howMuch}>What do you pay at your market?</Text>
+            <View style={[styles.priceInputWrap, !!priceError && { borderColor: colors.red }]}>
+              <Text style={styles.priceRupee}>₹</Text>
+              <TextInput
+                value={priceText}
+                onChangeText={(t) => {
+                  setPriceText(t);
+                  setPriceError(null);
+                }}
+                placeholder={byId.get(priceFor) ? String(Math.round(byId.get(priceFor)!.price_per_kg_inr)) : '60'}
+                placeholderTextColor={colors.inkFaint}
+                keyboardType="decimal-pad"
+                maxLength={9}
+                autoFocus
+                onSubmitEditing={savePrice}
+                style={styles.priceInput}
+                accessibilityLabel={`Your price for ${nameOf(priceFor)}, rupees per kg`}
+                testID="price-input"
+              />
+              <Text style={styles.priceUnit}>per kg</Text>
+            </View>
+            <Text style={styles.priceHint}>For milk and oil, a litre counts as a kg.</Text>
+            {priceError ? <InlineError message={priceError} style={{ marginBottom: space.sm }} /> : null}
+            <PrimaryButton title="Save price" onPress={savePrice} arrow={false} icon={<Tag size={18} color={colors.white} weight="bold" />} testID="price-save" />
+            <View style={styles.priceSheetLinks}>
+              {prices[priceFor] ? (
+                <TextLink title="Use the Ranchi rate" onPress={() => clearPrice(priceFor)} icon={<ArrowCounterClockwise size={16} color={colors.ink} weight="bold" />} testID="price-reset" />
+              ) : (
+                <TextLink title="Pick another item" onPress={() => setPriceFor(null)} />
+              )}
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.searchWrap}>
+              <MagnifyingGlass size={18} color={colors.inkFaint} weight="bold" />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search atta, dal, onion…"
+                placeholderTextColor={colors.inkFaint}
+                style={styles.searchInput}
+                accessibilityLabel="Search ingredients to price"
+                testID="price-search"
+              />
+            </View>
+            <ScrollView style={{ maxHeight: 340 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {filtered.map((item) => (
+                <Tap
+                  key={item.id}
+                  onPress={() => {
+                    setPriceFor(item.id);
+                    setPriceText(prices[item.id] ? String(prices[item.id]) : '');
+                  }}
+                  style={styles.pickRow}
+                  scaleTo={0.98}
+                  accessibilityLabel={`Set a price for ${item.name}`}
+                  testID={`price-pick-${item.id}`}
+                >
+                  <IngredientArt id={item.id} name={item.name} section={item.shop_section} size={36} />
+                  <Text style={styles.pickName} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <Text style={prices[item.id] ? styles.pickOwn : styles.pickRate}>{rupees(prices[item.id] ?? item.price_per_kg_inr)}/kg</Text>
+                </Tap>
+              ))}
+              {!loading && filtered.length === 0 ? <Text style={styles.noMatch}>No ingredient matches “{query}”. Try a shorter word.</Text> : null}
+            </ScrollView>
+          </>
+        )}
+      </Sheet>
 
       {/* Browse */}
       <Sheet visible={sheet === 'browse'} onClose={() => setSheet('none')} title="Add to pantry">
@@ -383,7 +558,8 @@ const styles = StyleSheet.create({
   saving: { fontFamily: font.bodySemi, fontSize: 13, color: colors.inkFaint },
 
   head: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginBottom: space.lg, paddingRight: 56 },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  titleWrap: { alignSelf: 'flex-start', paddingRight: 24 },
+  titleSparkle: { position: 'absolute', right: 0, top: -2 },
   title: { ...type.display },
   sub: { ...type.small },
 
@@ -422,6 +598,27 @@ const styles = StyleSheet.create({
   pickHave: { fontFamily: font.bodySemi, fontSize: 12, color: colors.tealDark },
   pickAdd: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.tealSoft, alignItems: 'center', justifyContent: 'center' },
   noMatch: { ...type.small, paddingVertical: space.lg },
+
+  prices: { marginTop: space.xxl, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.paperWarm, borderWidth: 1, borderColor: colors.lineSoft },
+  pricesHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginBottom: space.sm },
+  pricesIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.amberSoft, alignItems: 'center', justifyContent: 'center' },
+  pricesTitle: { ...type.h2 },
+  pricesSub: { ...type.small, marginTop: 2 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, borderTopWidth: 1, borderTopColor: colors.lineSoft },
+  priceName: { fontFamily: font.bodyBold, fontSize: 15.5, color: colors.ink },
+  priceMarket: { ...type.caption },
+  pricePill: { backgroundColor: colors.tealMist, borderColor: colors.teal, borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 4 },
+  pricePillText: { ...type.moneySm, color: colors.tealDark },
+  priceBtn: { marginTop: space.md, alignSelf: 'flex-start' },
+  priceHero: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.lg },
+  priceInputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.md, paddingHorizontal: space.lg, minHeight: 64, backgroundColor: colors.paperWarm },
+  priceRupee: { fontFamily: font.bodyBold, fontSize: 26, color: colors.red, marginRight: 6 },
+  priceInput: { flex: 1, minWidth: 0, fontFamily: font.bodyBold, fontSize: 28, color: colors.ink, paddingVertical: 8, fontVariant: ['tabular-nums'], ...WEB_INPUT_RESET },
+  priceUnit: { fontFamily: font.bodyMedium, fontSize: 14, color: colors.inkFaint },
+  priceHint: { ...type.caption, marginTop: 6, marginBottom: space.md },
+  priceSheetLinks: { alignItems: 'center', marginTop: space.sm },
+  pickRate: { ...type.moneySm, fontSize: 13, color: colors.inkFaint },
+  pickOwn: { ...type.moneySm, fontSize: 13, color: colors.tealDark },
 
   wordsBody: { ...type.body },
   wordsInputWrap: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.md, paddingHorizontal: space.md, marginVertical: space.md, backgroundColor: colors.paperWarm },

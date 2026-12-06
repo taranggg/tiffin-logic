@@ -39,6 +39,8 @@ export const keys = {
   cookLog: 'tiffin.cookLog',
   /** Id of the plan built from "Peek at a sample week". */
   samplePlan: 'tiffin.samplePlanId',
+  /** The user's own market prices: ingredient id → ₹ per kg. Kept on this device. */
+  prices: 'tiffin.prices',
 };
 
 export type Lang = 'en' | 'hi';

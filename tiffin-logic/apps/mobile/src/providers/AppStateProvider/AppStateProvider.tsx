@@ -31,6 +31,10 @@ interface AppState {
   pantry: Record<string, number>;
   setPantry: (next: Record<string, number>) => void;
 
+  /** Prices the user paid at their own market (ingredient id → ₹/kg); every new plan uses them. */
+  prices: Record<string, number>;
+  setPrices: (next: Record<string, number>) => void;
+
   bought: Record<string, boolean>;
   toggleBought: (ingredientId: string) => void;
   setBought: (next: Record<string, boolean>) => void;
@@ -80,6 +84,7 @@ export function AppProvider({ children, startAt }: { children: React.ReactNode; 
   const [restoringPlan, setRestoringPlan] = useState(true);
   const [draft, setDraft] = useState<PlanInput | null>(null);
   const [pantry, setPantry] = useState<Record<string, number>>({});
+  const [prices, setPrices] = usePersisted<Record<string, number>>(keys.prices, {});
   const [bought, setBought] = usePersisted<Record<string, boolean>>(plan ? keys.bought(plan.id) : null, {});
   const [cooked, setCooked] = usePersisted<Record<string, boolean>>(plan ? keys.cooked(plan.id) : null, {});
   const [settings, setSettings] = usePersisted<Settings>(keys.settings, defaultSettings);
@@ -169,6 +174,8 @@ export function AppProvider({ children, startAt }: { children: React.ReactNode; 
       setDraft,
       pantry,
       setPantry,
+      prices,
+      setPrices,
       bought,
       setBought,
       toggleBought: (id) => setBought((b) => ({ ...b, [id]: !b[id] })),
@@ -192,7 +199,7 @@ export function AppProvider({ children, startAt }: { children: React.ReactNode; 
         setSampleNext(false);
       },
     }),
-    [journey, plan, setPlan, restoringPlan, draft, pantry, bought, setBought, cooked, setCooked, settings, setSettings, cookLog, setCookLog, samplePlanId, setSamplePlanId, sampleNext],
+    [journey, plan, setPlan, restoringPlan, draft, pantry, prices, setPrices, bought, setBought, cooked, setCooked, settings, setSettings, cookLog, setCookLog, samplePlanId, setSamplePlanId, sampleNext],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

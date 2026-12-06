@@ -4,6 +4,7 @@
  */
 export {
   effectivePeople,
+  pricePerKgInr,
   recipeCostInr,
   recipeCostPerPersonInr,
   slotTargetsInr,

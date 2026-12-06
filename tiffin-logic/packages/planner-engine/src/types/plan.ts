@@ -33,6 +33,10 @@ export interface GroceryItem {
   pack_size_g: number;
   /** Shopping cost for this item. */
   cost_inr: number;
+  /** ₹/kg this item was priced at. */
+  price_per_kg_inr?: number;
+  /** True when that price is the user's own market price, not the city table. */
+  own_price?: boolean;
 }
 
 export interface BudgetFeedback {

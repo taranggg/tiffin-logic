@@ -80,6 +80,7 @@ export { ReceiptIcon as Receipt } from 'phosphor-react-native/src/icons/Receipt'
 export { SealCheckIcon as SealCheck } from 'phosphor-react-native/src/icons/SealCheck';
 export { SlidersIcon as Sliders } from 'phosphor-react-native/src/icons/Sliders';
 export { StorefrontIcon as Storefront } from 'phosphor-react-native/src/icons/Storefront';
+export { TagIcon as Tag } from 'phosphor-react-native/src/icons/Tag';
 export { TimerIcon as Timer } from 'phosphor-react-native/src/icons/Timer';
 export { WifiSlashIcon as WifiSlash } from 'phosphor-react-native/src/icons/WifiSlash';
 export { XCircleIcon as XCircle } from 'phosphor-react-native/src/icons/XCircle';

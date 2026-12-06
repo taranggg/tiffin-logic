@@ -96,7 +96,7 @@ export function upgradePlan(meals: PlannedMeal[], input: PlannerInput): PlannedM
       const scored = scoreRecipes(filtered, input, meal.slot, targetPP, new Set());
       // Best-scoring alternative that is pricier than current but keeps us in budget.
       const candidate = scored.find((s) => {
-        const newCost = recipeCostInr(s.recipe, people);
+        const newCost = recipeCostInr(s.recipe, people, input.price_overrides);
         return newCost > meal.cost_inr && total - meal.cost_inr + newCost <= input.budget_inr;
       });
       if (!candidate) continue;
@@ -128,8 +128,9 @@ export function repairPlan(meals: PlannedMeal[], input: PlannerInput): PlannedMe
       const filtered = alternativesFor(meal, current, input);
       if (filtered.length === 0) continue;
 
-      const cheapest = filtered.sort((a, b) => recipeCostInr(a, people) - recipeCostInr(b, people))[0];
-      if (recipeCostInr(cheapest, people) >= meal.cost_inr) continue; // no saving available here
+      const cost = (r: typeof filtered[number]) => recipeCostInr(r, people, input.price_overrides);
+      const cheapest = filtered.sort((a, b) => cost(a) - cost(b))[0];
+      if (cost(cheapest) >= meal.cost_inr) continue; // no saving available here
 
       current = current.map((m) => (m === meal ? makeMeal(meal.day, meal.slot, cheapest, input) : m));
       swapped = true;

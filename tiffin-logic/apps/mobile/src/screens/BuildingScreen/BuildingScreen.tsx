@@ -17,7 +17,7 @@ import { colors, font, radius, space, type } from '../../theme';
  * a calm retry instead of a dead end.
  */
 export function BuildingScreen() {
-  const { draft, pantry, setPlan, reset, back, sampleNext, markSample } = useApp();
+  const { draft, pantry, prices, setPlan, reset, back, sampleNext, markSample } = useApp();
   const celebrate = useCelebrate();
   const { notify } = useFeedback();
   const [elapsed, setElapsed] = useState(0);
@@ -28,18 +28,22 @@ export function BuildingScreen() {
 
   // Read the answers once per attempt: a pantry that loads late must not
   // fire a second plan request.
-  const inputs = useRef({ draft, pantry });
-  inputs.current = { draft, pantry };
+  const inputs = useRef({ draft, pantry, prices });
+  inputs.current = { draft, pantry, prices };
 
   const run = useCallback(async (isAlive: () => boolean) => {
-    const { draft: d, pantry: p } = inputs.current;
+    const { draft: d, pantry: p, prices: own } = inputs.current;
     if (!d) return;
     setError(null);
     setResult(null);
     started.current = Date.now();
     setElapsed(0);
     try {
-      const plan = await api.createPlan({ ...d, pantry: Object.keys(p).length > 0 ? p : undefined });
+      const plan = await api.createPlan({
+        ...d,
+        pantry: Object.keys(p).length > 0 ? p : undefined,
+        price_overrides: Object.keys(own).length > 0 ? own : undefined,
+      });
       if (isAlive()) setResult(plan);
     } catch (e) {
       if (isAlive()) setError(e);

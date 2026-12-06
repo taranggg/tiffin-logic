@@ -1,6 +1,7 @@
 import { INGREDIENT_MAP } from '../data/ingredients.js';
 import type { GroceryItem, PlannedMeal, PlannerInput } from '../types/index.js';
 import { RECIPE_MAP } from '../data/recipes.js';
+import { pricePerKgInr } from './cost.js';
 
 /**
  * Grocery list (spec): one combined list for the whole plan, grouped by shop
@@ -59,7 +60,9 @@ export function buildGroceryList(meals: PlannedMeal[], input: PlannerInput): Gro
       qty_to_buy_g: Math.round(bought),
       packs,
       pack_size_g: largestPack,
-      cost_inr: Math.round((bought / 1000) * ing.price_per_kg_inr),
+      cost_inr: Math.round((bought / 1000) * pricePerKgInr(ingredientId, input.price_overrides)),
+      price_per_kg_inr: pricePerKgInr(ingredientId, input.price_overrides),
+      own_price: pricePerKgInr(ingredientId, input.price_overrides) !== ing.price_per_kg_inr,
     });
   }
 

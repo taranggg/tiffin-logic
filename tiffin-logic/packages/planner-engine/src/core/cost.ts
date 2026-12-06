@@ -9,25 +9,31 @@ import type { MealSlot, PlannerInput, Recipe } from '../types/index.js';
  * remaining pantry grams; this function prices a recipe at full cost.
  */
 
+/** ₹ per kg for an ingredient: the user's own market price if they set one, else the city table. */
+export function pricePerKgInr(ingredientId: string, overrides?: Record<string, number>): number {
+  const own = overrides?.[ingredientId];
+  if (typeof own === 'number' && Number.isFinite(own) && own > 0) return own;
+  return INGREDIENT_MAP[ingredientId]?.price_per_kg_inr ?? 0;
+}
+
 export function effectivePeople(input: PlannerInput): number {
   const childFactor = input.child_portion_factor ?? DEFAULT_CHILD_PORTION;
   return input.adults + input.children * childFactor;
 }
 
 /** Cost of one recipe for the whole household (food eaten, before pack rounding). */
-export function recipeCostInr(recipe: Recipe, people: number): number {
+export function recipeCostInr(recipe: Recipe, people: number, prices?: Record<string, number>): number {
   let total = 0;
   for (const ri of recipe.ingredients) {
-    const ing = INGREDIENT_MAP[ri.item];
-    if (!ing) continue;
-    total += (ri.grams / 1000) * ing.price_per_kg_inr * people;
+    if (!INGREDIENT_MAP[ri.item]) continue;
+    total += (ri.grams / 1000) * pricePerKgInr(ri.item, prices) * people;
   }
   return total;
 }
 
 /** Cost per person for one recipe (used for scoring protein-per-rupee etc.). */
-export function recipeCostPerPersonInr(recipe: Recipe): number {
-  return recipeCostInr(recipe, 1);
+export function recipeCostPerPersonInr(recipe: Recipe, prices?: Record<string, number>): number {
+  return recipeCostInr(recipe, 1, prices);
 }
 
 /**

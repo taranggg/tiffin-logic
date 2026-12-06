@@ -1,0 +1,32 @@
+{
+  "name": "tiffin-logic",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tiffin Logic \u2014 budget-first Indian meal planner. Planner engine + NestJS API.",
+  "workspaces": [
+    "packages/planner-engine",
+    "apps/api"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@tiffin-logic/planner-engine && npm run build --workspace=@tiffin-logic/api",
+    "test": "npm run test --workspaces",
+    "demo": "npm run demo --workspace=@tiffin-logic/planner-engine",
+    "api:dev": "npm run build --workspace=@tiffin-logic/planner-engine && npm run start:dev --workspace=@tiffin-logic/api",
+    "api:start": "npm run build --workspace=@tiffin-logic/planner-engine && npm run build --workspace=@tiffin-logic/api && npm run start:prod --workspace=@tiffin-logic/api",
+    "typecheck": "npm run typecheck --workspaces && npm --prefix apps/mobile run typecheck",
+    "db:verify": "tsx tools/db-verify.mts",
+    "verify": "npm run typecheck && npm test && npm run db:verify",
+    "app:install": "npm --prefix apps/mobile install",
+    "app:dev": "npm --prefix apps/mobile run start",
+    "app:web": "npm --prefix apps/mobile run build:web && npm --prefix apps/mobile run serve",
+    "app:e2e": "npm --prefix apps/mobile run e2e",
+    "app:test": "npm --prefix apps/mobile test",
+    "setup": "npm install && npm run build && npm --prefix apps/mobile install"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
+  }
+}

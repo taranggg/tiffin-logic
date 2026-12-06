@@ -1,0 +1,122 @@
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+
+const specExample = {
+  budget_inr: 1000,
+  duration_days: 7,
+  slots: ['breakfast', 'dinner'],
+  adults: 1,
+  children: 0,
+  appliances: ['stove'],
+  diet: 'veg',
+  goal: 'balanced',
+};
+
+describe('Tiffin Logic API', () => {
+  let app: INestApplication;
+  let planId: string;
+  // When the suite runs against a real Supabase project (SUPABASE_URL set),
+  // every plan it creates must be removed again — tests must never leave rows
+  // in a shared database.
+  const createdPlanIds: string[] = [];
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    await app.init();
+  });
+
+  afterAll(async () => {
+    for (const id of new Set(createdPlanIds)) {
+      await request(app.getHttpServer()).delete(`/plans/${id}`);
+    }
+    await app.close();
+  });
+
+  it('GET /health → ok', async () => {
+    const res = await request(app.getHttpServer()).get('/health');
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('ok');
+  });
+
+  it('POST /plans → spec example: 14 meals, fits ₹1000, grocery list present', async () => {
+    const res = await request(app.getHttpServer()).post('/plans').send(specExample);
+    expect(res.status).toBe(201);
+    expect(res.body.id).toBeTruthy();
+    expect(res.body.meals).toHaveLength(14);
+    expect(res.body.budget.fits_budget).toBe(true);
+    expect(res.body.budget.total_eaten_cost_inr).toBeLessThanOrEqual(1000);
+    expect(res.body.grocery_list.length).toBeGreaterThan(0);
+    expect(res.body.validation.errors).toEqual([]);
+    planId = res.body.id;
+    createdPlanIds.push(planId);
+  });
+
+  it('GET /plans/:id → same plan back', async () => {
+    const res = await request(app.getHttpServer()).get(`/plans/${planId}`);
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe(planId);
+  });
+
+  it('GET /plans/unknown → 404', async () => {
+    const res = await request(app.getHttpServer()).get('/plans/does-not-exist');
+    expect(res.status).toBe(404);
+  });
+
+  it('POST /plans/:id/swap → meal replaced, cost recalculated', async () => {
+    const before = await request(app.getHttpServer()).get(`/plans/${planId}`);
+    const current = before.body.meals.find((m: { day: number; slot: string }) => m.day === 1 && m.slot === 'breakfast');
+    const replacement = current.recipe_id === 'poha' ? 'upma' : 'poha';
+    const res = await request(app.getHttpServer())
+      .post(`/plans/${planId}/swap`)
+      .send({ day: 1, slot: 'breakfast', recipe_id: replacement });
+    expect(res.status).toBe(200);
+    const swapped = res.body.meals.find((m: { day: number; slot: string }) => m.day === 1 && m.slot === 'breakfast');
+    expect(swapped.recipe_id).toBe(replacement);
+    expect(res.body.budget.total_eaten_cost_inr).not.toBe(before.body.budget.total_eaten_cost_inr);
+  });
+
+  it('POST /plans/:id/swap with unknown recipe → 400', async () => {
+    const res = await request(app.getHttpServer())
+      .post(`/plans/${planId}/swap`)
+      .send({ day: 1, slot: 'breakfast', recipe_id: 'nope' });
+    expect(res.status).toBe(400);
+  });
+
+  it('POST /plans with invalid input → 400 (no appliances, bad diet)', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/plans')
+      .send({ ...specExample, appliances: [], diet: 'keto' });
+    expect(res.status).toBe(400);
+  });
+
+  it('GET /recipes?diet=veg&slot=breakfast → only veg breakfast recipes', async () => {
+    const res = await request(app.getHttpServer()).get('/recipes?diet=veg&slot=breakfast');
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBeGreaterThan(0);
+    for (const r of res.body) {
+      expect(r.diet).toBe('veg');
+      expect(r.meal_type).toContain('breakfast');
+    }
+  });
+
+  it('GET /recipes/soya_bhurji → cost + nutrition per serving', async () => {
+    const res = await request(app.getHttpServer()).get('/recipes/soya_bhurji');
+    expect(res.status).toBe(200);
+    expect(res.body.cost_per_person_inr).toBeGreaterThan(0);
+    expect(res.body.nutrition_per_serving.protein_g).toBeGreaterThan(15);
+  });
+
+  it('GET /ingredients → Ranchi price table', async () => {
+    const res = await request(app.getHttpServer()).get('/ingredients');
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBeGreaterThan(40);
+    const atta = res.body.find((i: { id: string }) => i.id === 'atta');
+    expect(atta.price_per_kg_inr).toBeGreaterThan(0);
+  });
+});

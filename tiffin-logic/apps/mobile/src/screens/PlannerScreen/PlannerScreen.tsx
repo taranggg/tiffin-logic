@@ -5,7 +5,7 @@ import { useApp, useAuth } from '../../providers';
 import { Banner, BrushLabel, IdliStand, WetGrinder, Chip, FieldRow, InlineError, IconButton, MascotSays, type Mood, PrimaryButton, ProgressBar, Screen, Stepper, Tap } from '../../components';
 import { useShake, useVoice } from '../../hooks';
 import { DIET_SHORT, GOAL_LABEL, SHORT_APPLIANCE, daysLabel, peopleLabel, rupees } from '../../utils';
-import { haptic } from '../../services';
+import { haptic, outsideRanchi } from '../../services';
 import { DIET_HI, GOAL_HI, useT, type Key } from '../../i18n';
 import { parseSpokenRupees, LIMITS, QUESTIONS, budgetTightness, firstInvalidStep, hasErrors, parseRupees, perMealPreview, questionIndex, stepErrors, validatePlanner, type FieldErrors, type PlannerDraft, type Question } from '../../logic';
 import { ArrowLeft, Barbell, BowlFood, BowlSteam, Hamburger, CalendarBlank, Check, Coffee, Cookie, CookingPot, Egg, Fire, Flame, ForkKnife, Heart, Leaf, Lightning, Moon, Oven, Plant, Scales, Sliders, Sun, Target, Users, Wind, Microphone, Bread, Timer } from '../../constants';
@@ -91,7 +91,7 @@ const AUTO_ADVANCE_MS = 260;
  * and ends on a review you can edit line by line.
  */
 export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
-  const { draft, setDraft, go, back, plan, pantry, sampleNext, markSample } = useApp();
+  const { draft, setDraft, go, back, plan, pantry, settings, sampleNext, markSample } = useApp();
   const { user } = useAuth();
   const { t, lang, display } = useT();
   const dietName = (d: Diet) => (lang === 'hi' ? DIET_HI[d] : DIET_SHORT[d]);
@@ -508,7 +508,10 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
                 <Banner tone="warning" style={{ marginTop: space.md }} message={`About ${rupees(perMeal)} a meal is very tight. The plan will repeat simple dishes.`} />
               ) : null}
               <Text style={styles.note}>
-                {user ? 'This plan will be saved to your account.' : 'Planning as a guest. Sign in later and we keep this plan for you.'} Prices are Ranchi mandi rates.
+                {user ? 'This plan will be saved to your account.' : 'Planning as a guest. Sign in later and we keep this plan for you.'}{' '}
+                {outsideRanchi(settings.area)
+                  ? `Prices are Ranchi mandi rates. In ${settings.area!.city}? Set what you pay in Pantry and we cost it your way.`
+                  : 'Prices are Ranchi mandi rates.'}
               </Text>
             </View>
           ) : null}

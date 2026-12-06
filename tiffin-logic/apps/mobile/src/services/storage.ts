@@ -49,6 +49,16 @@ export interface Settings {
   reminders: boolean;
   /** Older saved settings have no language: treat that as English. */
   lang?: Lang;
+  /** The city the device was last in, from its location (only the name is kept). */
+  area?: Area;
+}
+
+export interface Area {
+  city: string;
+  /** State, e.g. "Jharkhand". */
+  region?: string;
+  /** ISO time it was last read. */
+  at: string;
 }
 
 export const defaultSettings: Settings = { reminders: true, lang: 'en' };

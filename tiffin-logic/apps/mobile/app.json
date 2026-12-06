@@ -36,6 +36,12 @@
           "resizeMode": "contain",
           "backgroundColor": "#FDFFFC"
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Tiffin Logic uses your location to show your city, so you know which market prices to set."
+        }
       ]
     ]
   }

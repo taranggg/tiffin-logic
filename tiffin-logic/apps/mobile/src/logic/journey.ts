@@ -27,6 +27,7 @@ export type Route =
   | { name: 'swap'; day: number; slot: Slot }
   | { name: 'signin'; reason?: 'save' | 'chat' | 'pantry' | 'household' | 'history' }
   | { name: 'household' }
+  | { name: 'favourites' }
   | { name: 'wrap' };
 
 export type Direction = 'forward' | 'back' | 'fade';

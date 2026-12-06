@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { api, type Plan } from '../../api';
 import { useApp, useAuth, useBusy, useFeedback } from '../../providers';
-import { clearGuestPlans, pendingGuestPlans } from '../../services';
+import { clearGuestPlans, detectArea, favouriteIds, locationAllowed, pendingGuestPlans } from '../../services';
 import { Above, Avatar, Banner, BowlPhoto, BrushShape, Sparkle, WavyRule, ErrorNote, IconButton, PrimaryButton, Screen, SecondaryButton, SectionHead, Sheet, Tap, TextLink, Toggle, TopBar } from '../../components';
-import { food, ArrowsClockwise, Bell, CaretRight, CookingPot, Crown, Gear, Jar, Leaf, MapPin, SignIn, SignOut, Translate, Trash, Users } from '../../constants';
+import { food, ArrowsClockwise, Bell, CaretRight, CookingPot, Crown, Heart, Jar, Leaf, MapPin, SignIn, SignOut, Translate, Trash, Users } from '../../constants';
 import { DIET_SHORT, GOAL_LABEL, SHORT_APPLIANCE, dateRange, displayName, rupees } from '../../utils';
 import { colors, font, radius, space, type } from '../../theme';
 
@@ -20,7 +20,8 @@ export function ProfileScreen() {
   const [busyId, setBusyId] = useState<string | null>(null);
   useBusy(busyId !== null, 'Removing this plan…');
   const [confirm, setConfirm] = useState<Plan | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [favCount, setFavCount] = useState<number | null>(null);
+  const [locating, setLocating] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const requestSeq = useRef(0);
 
@@ -67,6 +68,40 @@ export function ProfileScreen() {
 
   useBusy(!!user && plans === null && !error, 'Finding your past weeks…');
 
+  useEffect(() => {
+    void favouriteIds().then((ids) => setFavCount(ids.length));
+  }, []);
+
+  /** Read the device's city. `ask` shows the permission prompt; without it, only refresh if already allowed. */
+  const locate = useCallback(
+    async (ask: boolean) => {
+      if (!ask && !(await locationAllowed())) return;
+      setLocating(true);
+      const result = await detectArea(ask);
+      setLocating(false);
+      if (result.ok) {
+        setSettings({ ...settings, area: result.area });
+        if (ask) notify(`Set to ${result.area.city}`, 'success');
+      } else if (ask) {
+        notify(
+          result.reason === 'denied'
+            ? 'Location is off for Tiffin Logic. You can allow it in your phone settings.'
+            : result.reason === 'unsupported'
+              ? 'Your area can be set from the phone app.'
+              : 'Could not find your area just now. Try again outside or in a moment.',
+          'info',
+        );
+      }
+    },
+    [settings, setSettings, notify],
+  );
+
+  // Moved city? Refresh quietly once a day when location is already allowed.
+  useEffect(() => {
+    const stale = !settings.area || Date.now() - Date.parse(settings.area.at) > 24 * 3600_000;
+    if (stale) void locate(false);
+  }, []);
+
   const remove = async (target: Plan) => {
     setConfirm(null);
     setBusyId(target.id);
@@ -102,15 +137,7 @@ export function ProfileScreen() {
 
   return (
     <Screen testID="screen-profile">
-      <TopBar
-        right={
-          <View style={{ marginRight: -8 }}>
-            <IconButton onPress={() => setSettingsOpen(true)} label="Settings" testID="settings">
-              <Gear size={24} color={colors.ink} weight="bold" />
-            </IconButton>
-          </View>
-        }
-      />
+      <TopBar />
 
       {/* Identity */}
       <View style={styles.identity}>
@@ -119,16 +146,25 @@ export function ProfileScreen() {
           <Text style={styles.name} numberOfLines={1} accessibilityRole="header">
             {user ? name : 'Guest cook'}
           </Text>
-          <View style={styles.tagRow}>
-            <MapPin size={16} color={colors.red} weight="bold" />
-            <Text style={styles.tag}>Ranchi</Text>
-          </View>
+          <Tap
+            onPress={() => void locate(true)}
+            disabled={locating}
+            style={styles.tagRow}
+            scaleTo={0.96}
+            accessibilityLabel={settings.area ? `Your area: ${settings.area.city}. Tap to update from your location` : 'Use my current location'}
+            testID="profile-location"
+          >
+            <MapPin size={16} color={colors.red} weight={settings.area ? 'fill' : 'bold'} />
+            <Text style={[styles.tag, !settings.area && styles.tagAction]} numberOfLines={1}>
+              {locating ? 'Finding you…' : settings.area ? [settings.area.city, settings.area.region].filter(Boolean).join(', ') : 'Use my location'}
+            </Text>
+          </Tap>
           <View style={styles.tagRow}>
             <Leaf size={16} color={colors.leaf} weight="bold" />
             <Text style={styles.tag}>{DIET_SHORT[diet] ?? diet}</Text>
             <View style={styles.tagDivider} />
             <Translate size={16} color={colors.redDark} weight="bold" />
-            <Text style={styles.tag}>English</Text>
+            <Text style={styles.tag}>{settings.lang === 'hi' ? 'हिंदी' : 'English'}</Text>
           </View>
         </View>
       </View>
@@ -154,6 +190,12 @@ export function ProfileScreen() {
         onPress={() => go({ name: 'household' })}
       />
       <SettingRow icon={<CookingPot size={22} color={colors.ink} />} label="My kitchen" value={kitchen} onPress={() => go({ name: 'planner', step: 'kitchen' })} />
+      <SettingRow
+        icon={<Heart size={22} color={colors.ink} />}
+        label="Favourites"
+        value={favCount === null ? '' : favCount === 0 ? 'None yet' : `${favCount} ${favCount === 1 ? 'dish' : 'dishes'}`}
+        onPress={() => go({ name: 'favourites' })}
+      />
       <SettingRow icon={<Jar size={22} color={colors.ink} />} label="My pantry" value={pantryCount === 0 ? 'Add items' : `${pantryCount} ${pantryCount === 1 ? 'item' : 'items'}`} onPress={() => tab('pantry')} />
       <View style={styles.setting}>
         <Bell size={22} color={colors.ink} />
@@ -235,6 +277,32 @@ export function ProfileScreen() {
 
       <PrimaryButton title="Plan a new week" onPress={() => go({ name: 'planner' })} style={{ marginTop: space.xl }} />
 
+      {/* Account: the only thing the old settings sheet had that this page didn't */}
+      {user ? (
+        <View style={styles.account}>
+          <Text style={styles.accountWho} numberOfLines={1}>
+            Signed in as <Text style={styles.accountEmail}>{user.email}</Text>
+          </Text>
+          <SecondaryButton
+            title={signingOut ? 'Signing out…' : 'Sign out'}
+            tone="red"
+            compact
+            loading={signingOut}
+            icon={<SignOut size={18} color={colors.redDark} weight="bold" />}
+            testID="sign-out"
+            onPress={() => {
+              setSigningOut(true);
+              void signOut().then(() => {
+                setSigningOut(false);
+                setPlan(null);
+                reset({ name: 'welcome' });
+                notify('Signed out. See you soon', 'info');
+              });
+            }}
+          />
+        </View>
+      ) : null}
+
       {/* Delete confirmation */}
       <Sheet visible={!!confirm} onClose={() => setConfirm(null)} title="Remove this plan?">
         <Text style={styles.confirmBody}>
@@ -246,37 +314,6 @@ export function ProfileScreen() {
         </View>
       </Sheet>
 
-      {/* Settings */}
-      <Sheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} title="Settings">
-        <Text style={styles.settingsWho}>{user ? `Signed in as ${user.email}` : "You're using Tiffin Logic as a guest."}</Text>
-        {user ? (
-          <SecondaryButton
-            title={signingOut ? 'Signing out…' : 'Sign out'}
-            tone="red"
-            loading={signingOut}
-            icon={<SignOut size={18} color={colors.redDark} weight="bold" />}
-            onPress={() => {
-              setSigningOut(true);
-              void signOut().then(() => {
-                setSigningOut(false);
-                setSettingsOpen(false);
-                setPlan(null);
-                reset({ name: 'welcome' });
-                notify('Signed out. See you soon', 'info');
-              });
-            }}
-          />
-        ) : (
-          <PrimaryButton
-            title="Sign in or create an account"
-            onPress={() => {
-              setSettingsOpen(false);
-              go({ name: 'signin', reason: 'save' });
-            }}
-          />
-        )}
-        <Text style={styles.settingsFine}>Prices come from the Ranchi mandi table. Every rupee and gram in the app is worked out by the planner engine.</Text>
-      </Sheet>
     </Screen>
   );
 }
@@ -331,6 +368,8 @@ const styles = StyleSheet.create({
   plusSub: { ...type.caption, color: colors.inkSoft, marginTop: 1 },
 
   confirmBody: { ...type.body },
-  settingsWho: { ...type.body, marginBottom: space.md },
-  settingsFine: { ...type.caption, marginTop: space.lg },
+  tagAction: { color: colors.redDark, textDecorationLine: 'underline' },
+  account: { marginTop: space.xxl, paddingTop: space.lg, borderTopWidth: 1, borderTopColor: colors.line, gap: space.md },
+  accountWho: { ...type.small },
+  accountEmail: { fontFamily: font.bodySemi, color: colors.ink },
 });

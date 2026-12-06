@@ -4,3 +4,4 @@ export * from './guestPlans';
 export * from './haptics';
 export * from './reminders';
 export * from './storage';
+export * from './location';

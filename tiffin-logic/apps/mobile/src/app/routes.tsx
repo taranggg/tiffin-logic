@@ -4,6 +4,7 @@ import {
   AiScreen,
   BuildingScreen,
   CookScreen,
+  FavouritesScreen,
   GroceryScreen,
   HouseholdScreen,
   IntroScreen,
@@ -58,6 +59,8 @@ export function renderRoute(route: Route) {
       return <SignInScreen reason={route.reason} />;
     case 'household':
       return <HouseholdScreen />;
+    case 'favourites':
+      return <FavouritesScreen />;
     case 'wrap':
       return <WrapScreen />;
     default:

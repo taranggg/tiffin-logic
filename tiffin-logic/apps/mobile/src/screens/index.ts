@@ -1,6 +1,7 @@
 export * from './AiScreen';
 export * from './BuildingScreen';
 export * from './CookScreen';
+export * from './FavouritesScreen';
 export * from './GroceryScreen';
 export * from './HouseholdScreen';
 export * from './IntroScreen';

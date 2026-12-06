@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { AppProvider, FullLoader, useAuth } from '../providers';
+import { AppProvider, useAuth } from '../providers';
 import { keys, readJson } from '../services';
 import { Shell } from './Shell';
+import { Splash } from './Splash';
 
-export function Splash() {
-  return (
-    <FullLoader label="Setting the table…" />
-  );
-}
+export { Splash };
 
 export function Gate() {
   const { restoring } = useAuth();

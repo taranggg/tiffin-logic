@@ -53,9 +53,12 @@ export class SupabaseRestClient {
   }
 
   private headers(extra: Record<string, string> = {}): Record<string, string> {
+    // New-style secret keys (`sb_secret_…`) are not JWTs and only work in the
+    // `apikey` header; legacy `service_role` JWTs are also sent as a bearer.
+    const isJwt = this.config.key.startsWith('eyJ');
     return {
       apikey: this.config.key,
-      Authorization: `Bearer ${this.config.key}`,
+      ...(isJwt ? { Authorization: `Bearer ${this.config.key}` } : {}),
       'Content-Type': 'application/json',
       ...extra,
     };

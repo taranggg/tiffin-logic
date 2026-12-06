@@ -17,6 +17,9 @@ export {
   recipeBreaksDiet,
   appliancesAllowRecipe,
   recipeAllowedForPlan,
+  recipeFitsDiets,
+  dietsOf,
+  dietLabel,
   filterRecipesForSlot,
 } from './filter.js';
 export { scoreRecipes, pantryCoverage, type ScoredRecipe } from './scoring.js';

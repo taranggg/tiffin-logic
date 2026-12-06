@@ -130,6 +130,7 @@ export class ModelProvider implements AiProvider {
         children: ctx.plan.input.children,
         appliances: ctx.plan.input.appliances,
         diet: ctx.plan.input.diet,
+        diets: ctx.plan.input.diets,
         goal: ctx.plan.input.goal,
       })}`,
       `CURRENT WEEK:\n${week}`,

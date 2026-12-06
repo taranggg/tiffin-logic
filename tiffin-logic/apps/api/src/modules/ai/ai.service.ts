@@ -323,6 +323,8 @@ export class AiService {
     }
 
     const merged: PlannerInput = { ...(plan.input as PlannerInput), ...changes };
+    // A chat diet change ("make it non-veg") replaces the whole table's diets.
+    if (changes.diet) delete merged.diets;
     const updated = await this.plans.reapply(plan.id, changes, user.id);
     this.logger.log(`AI reapply ${plan.id} changes=${Object.keys(changes).join(',')} (${feature})`);
 

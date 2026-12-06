@@ -1,4 +1,4 @@
-import { appliancesAllowRecipe, dietAllowsRecipe, recipeBreaksDiet } from '../core/filter.js';
+import { appliancesAllowRecipe, dietLabel, recipeFitsDiets } from '../core/filter.js';
 import { RECIPE_MAP } from '../data/recipes.js';
 import type { MealSlot, PlannedMeal, PlannerInput, PlanValidation } from '../types/index.js';
 import { effectiveRepeatCap, weekdayPoolSize } from './meals.js';
@@ -29,8 +29,8 @@ export function validatePlan(meals: PlannedMeal[], input: PlannerInput): PlanVal
       cookable = false;
       continue;
     }
-    if (!dietAllowsRecipe(input.diet, recipe) || recipeBreaksDiet(recipe, input.diet)) {
-      errors.push(`Day ${meal.day} ${meal.slot}: ${recipe.name} breaks the ${input.diet} diet.`);
+    if (!recipeFitsDiets(recipe, input)) {
+      errors.push(`Day ${meal.day} ${meal.slot}: ${recipe.name} breaks the ${dietLabel(input)} diet.`);
       dietOk = false;
     }
     if (!appliancesAllowRecipe(recipe, input.appliances)) {

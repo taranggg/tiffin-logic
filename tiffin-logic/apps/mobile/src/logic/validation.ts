@@ -41,11 +41,12 @@ export interface PlannerDraft {
   adults: number;
   children: number;
   appliances: string[];
-  diet: Diet;
+  /** Every diet eaten at this table (pick one or more). */
+  diets: Diet[];
   goal: Goal;
 }
 
-export type PlannerField = 'budget' | 'days' | 'slots' | 'people' | 'appliances';
+export type PlannerField = 'budget' | 'days' | 'slots' | 'people' | 'appliances' | 'diets';
 export type FieldErrors = Partial<Record<PlannerField, string>>;
 
 export function validateBudget(text: string): string | undefined {
@@ -69,6 +70,7 @@ export function validatePlanner(draft: PlannerDraft): FieldErrors {
     errors.people = `We plan for up to ${LIMITS.adultsMax} adults and ${LIMITS.childrenMax} children.`;
   }
   if (draft.appliances.length === 0) errors.appliances = 'Pick at least one thing you cook with.';
+  if (draft.diets.length === 0) errors.diets = 'Pick at least one way you eat.';
   return errors;
 }
 
@@ -92,6 +94,7 @@ export const FIELD_STEP: Record<PlannerField, number> = {
   slots: 2,
   people: 3,
   appliances: 4,
+  diets: 5,
 };
 
 /** Errors that belong to one wizard step (0-based). */

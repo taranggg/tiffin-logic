@@ -13,7 +13,13 @@ export interface PlannerInput {
   /** Default 0.6. */
   child_portion_factor?: number;
   appliances: Appliance[];
+  /** The household's diet. With `diets`, the most permissive of them (kept for older clients and labels). */
   diet: Diet;
+  /**
+   * Several diets at one table (e.g. veg + egg, or jain + non-veg). A dish is
+   * allowed when it fully fits at least one of them. Omitted → just `diet`.
+   */
+  diets?: Diet[];
   /** Default 'balanced'. */
   goal: Goal;
   /** Ingredients already at home: ingredient id → grams available. Cost ₹0 until used up. */

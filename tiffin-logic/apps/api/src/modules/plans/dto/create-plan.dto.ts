@@ -128,6 +128,14 @@ export class CreatePlanDto {
   @IsIn(DIETS)
   diet!: Diet;
 
+  /** Several diets at one table; a dish is allowed when it fits any of them. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsIn(DIETS, { each: true })
+  diets?: Diet[];
+
   @IsOptional()
   @IsIn(GOALS)
   goal?: Goal;

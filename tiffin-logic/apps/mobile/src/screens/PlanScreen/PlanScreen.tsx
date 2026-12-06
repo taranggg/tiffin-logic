@@ -5,7 +5,7 @@ import { useApp, useFeedback } from '../../providers';
 import { Banner, Blob, Sparkle, WavyRule, BowlPhoto, Empty, FadeIn, IconButton, Mascot, MascotSays, Pot, PrimaryButton, ProgressBar, Screen, SectionHead, Sheet, Tap, Title, TopBar, TodayCard } from '../../components';
 import { useT } from '../../i18n';
 import { dishPhoto, ArrowRight, ArrowsLeftRight, BowlFood, CaretRight, Check, CheckCircle, CookingPot, Fire, PencilSimple, ShoppingCart, User } from '../../constants';
-import { DIET_SHORT, GOAL_LABEL, SLOT_LABEL, rupees } from '../../utils';
+import { GOAL_LABEL, SLOT_LABEL, dietsLabel, dietsOf, rupees } from '../../utils';
 import { budgetUsedPercent, dailyAverages, grocerySections, groupByDay, mealKey, nextMeal } from '../../logic';
 import { colors, font, radius, space, type } from '../../theme';
 
@@ -46,7 +46,7 @@ export function PlanScreen() {
   const title = input.duration_days === 7 ? 'Your weekly plan' : `Your ${input.duration_days}-day plan`;
   const goalWord = (GOAL_LABEL[input.goal ?? 'balanced'] ?? 'Balanced').toLowerCase();
   const sub = budget.fits_budget
-    ? `A ${goalWord}, ${DIET_SHORT[input.diet]?.toLowerCase() ?? ''} plan within your budget.`
+    ? `A ${goalWord}, ${dietsLabel(dietsOf(input)).toLowerCase()} plan within your budget.`
     : `A ${goalWord} plan, a little over budget. Ask Plan Chat to trim it.`;
 
   const sheetDay = openDay ? days.find((d) => d.day === openDay) : undefined;

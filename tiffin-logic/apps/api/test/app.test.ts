@@ -113,6 +113,20 @@ describe('Tiffin Logic API', () => {
     }
   });
 
+  it('POST /plans with several diets → 201 inside the union; bad diets → 400', async () => {
+    const ok = await request(app.getHttpServer())
+      .post('/plans')
+      .send({ ...specExample, diet: 'egg', diets: ['veg', 'egg'] });
+    expect(ok.status).toBe(201);
+    createdPlanIds.push(ok.body.id);
+    expect(ok.body.validation.all_meals_within_diet).toBe(true);
+
+    for (const bad of [[], ['veg', 'keto'], ['veg', 'veg'], 'veg']) {
+      const res = await request(app.getHttpServer()).post('/plans').send({ ...specExample, diets: bad });
+      expect(res.status).toBe(400);
+    }
+  });
+
   it('GET /recipes?diet=veg&slot=breakfast → only veg breakfast recipes', async () => {
     const res = await request(app.getHttpServer()).get('/recipes?diet=veg&slot=breakfast');
     expect(res.status).toBe(200);

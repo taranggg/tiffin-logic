@@ -131,6 +131,42 @@ export const DIET_SHORT: Record<string, string> = {
   vegan: 'Vegan',
 };
 
+/** Most permissive first: the one that stands for a mixed table in `diet`. */
+const DIET_ORDER = ['nonveg', 'egg', 'veg', 'jain', 'vegan'] as const;
+type DietId = (typeof DIET_ORDER)[number];
+
+/** Which recipe diets each household diet may eat (mirrors the planner engine). */
+const DIET_ALLOWS: Record<DietId, DietId[]> = {
+  veg: ['veg', 'jain', 'vegan'],
+  egg: ['veg', 'egg', 'jain', 'vegan'],
+  nonveg: ['veg', 'egg', 'nonveg', 'jain', 'vegan'],
+  jain: ['jain'],
+  vegan: ['vegan'],
+};
+
+/** The diets a plan was made for: `diets` when given, else `diet`. */
+export function dietsOf(input: { diet: string; diets?: string[] }): DietId[] {
+  return (input.diets?.length ? input.diets : [input.diet]) as DietId[];
+}
+
+/** Picked diets in a stable order, and the one that speaks for them. */
+export function sortDiets<T extends string>(diets: T[]): T[] {
+  return [...diets].sort((a, b) => DIET_ORDER.indexOf(a as DietId) - DIET_ORDER.indexOf(b as DietId));
+}
+export function primaryDiet<T extends string>(diets: T[]): T {
+  return sortDiets(diets)[0];
+}
+
+/** A recipe labelled `recipeDiet` fits a table that eats any of `diets`. */
+export function dietsAllow(diets: string[], recipeDiet: string): boolean {
+  return diets.some((d) => DIET_ALLOWS[d as DietId]?.includes(recipeDiet as DietId));
+}
+
+/** ["veg","egg"] → "Veg + Egg". */
+export function dietsLabel(diets: string[], names: Record<string, string> = DIET_SHORT): string {
+  return sortDiets(diets).map((d) => names[d] ?? d).join(' + ');
+}
+
 /** 7 → "1 week", 14 → "2 weeks", 30 → "1 month", 5 → "5 days". */
 export function daysLabel(days: number): string {
   if (days === 30) return '1 month';

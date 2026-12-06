@@ -4,7 +4,7 @@ import { api, type RecipeSummary, type Slot } from '../../api';
 import { useApp, useBusy, useFeedback } from '../../providers';
 import { BowlPhoto, Chip, Empty, ErrorNote, FadeIn, Screen, SkeletonRows, Tap, Title, TopBar, WavyRule } from '../../components';
 import { dishPhoto, Barbell, Clock, ShieldCheck } from '../../constants';
-import { SLOT_LABEL, rupees } from '../../utils';
+import { SLOT_LABEL, dietsAllow, dietsOf, rupees } from '../../utils';
 import { friendly } from '../../logic';
 import { colors, font, radius, space, type } from '../../theme';
 
@@ -34,11 +34,13 @@ export function SwapScreen({ day, slot }: { day: number; slot: Slot }) {
     setLoadError(null);
     setRecipes(null);
     api
-      .recipes({ slot, diet: plan.input.diet })
+      .recipes({ slot })
       .then((list) => {
         if (!alive) return;
+        // Same rule the server enforces on swap: fits one of the table's diets, and the kitchen.
         const owned = new Set(plan.input.appliances);
-        setRecipes(list.filter((r) => r.appliances.every((a) => owned.has(a))));
+        const diets = dietsOf(plan.input);
+        setRecipes(list.filter((r) => dietsAllow(diets, r.diet) && r.appliances.every((a) => owned.has(a))));
       })
       .catch((e) => alive && setLoadError(e));
     return () => {

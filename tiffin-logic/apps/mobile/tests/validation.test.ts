@@ -8,7 +8,7 @@ const good: PlannerDraft = {
   adults: 1,
   children: 0,
   appliances: ['stove'],
-  diet: 'veg',
+  diets: ['veg'],
   goal: 'balanced',
 };
 
@@ -55,6 +55,9 @@ describe('validatePlanner', () => {
   });
   it('rejects fractional or too many days', () => {
     expect(validatePlanner({ ...good, days: 2.5 }).days).toBeDefined();
+    expect(validatePlanner({ ...good, diets: [] }).diets).toBeDefined();
+    expect(validatePlanner({ ...good, diets: ['veg', 'egg'] }).diets).toBeUndefined();
+    expect(firstInvalidStep(validatePlanner({ ...good, diets: [] }))).toBe(QUESTIONS.indexOf('diet'));
     expect(validatePlanner({ ...good, days: 32 }).days).toBeDefined();
     expect(validatePlanner({ ...good, days: 31 }).days).toBeUndefined();
   });

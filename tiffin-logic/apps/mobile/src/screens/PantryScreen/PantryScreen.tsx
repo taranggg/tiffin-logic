@@ -2,10 +2,10 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api, type IngredientInfo } from '../../api';
 import { useApp, useAuth, useFeedback } from '../../providers';
-import { Above, Banner, Blob, Sparkle, WavyRule, Chip, ErrorNote, FadeIn, InlineError, IngredientArt, Sprig, PrimaryButton, Screen, SecondaryButton, Sheet, SkeletonRows, Tap, TealBrushButton, TextLink, TopBar } from '../../components';
+import { Banner, Sparkle, WavyRule, Chip, ErrorNote, FadeIn, InlineError, IngredientArt, PrimaryButton, Screen, SecondaryButton, Sheet, SkeletonRows, Tap, TextLink, TopBar } from '../../components';
 import { WEB_INPUT_RESET, colors, font, radius, space, type } from '../../theme';
 import { gramsWeight, rupees } from '../../utils';
-import { ArrowCounterClockwise, Camera, CaretDown, CloudCheck, Jar, Lock, MagnifyingGlass, Microphone, Minus, Plus, Tag, Trash } from '../../constants';
+import { ArrowCounterClockwise, CaretDown, CloudCheck, Jar, Lock, MagnifyingGlass, Microphone, Minus, NotePencil, Plus, Tag, Trash } from '../../constants';
 import { friendly, clampPantry } from '../../logic';
 import { useVoice } from '../../hooks';
 
@@ -199,7 +199,7 @@ export function PantryScreen() {
   }, [catalogue, query]);
 
   return (
-    <Screen testID="screen-pantry" decor={<Sprig size={64} rotate="12deg" style={styles.sprig} />}>
+    <Screen testID="screen-pantry">
       <TopBar
         right={
           saveState === 'saving' ? (
@@ -216,16 +216,16 @@ export function PantryScreen() {
       />
 
       <View style={styles.head}>
-        <Jar size={46} color={colors.ink} />
-        <View style={{ flex: 1 }}>
-          {/* Title in a column (not a row with the sparkle): Android measured it too narrow in a row and clipped "Pantry". */}
-          <View style={styles.titleWrap}>
-            <Text style={styles.title} accessibilityRole="header">
-              My Pantry
-            </Text>
-            <Sparkle size={20} style={styles.titleSparkle} />
-          </View>
-          <Text style={styles.sub}>Keep track of what you already have, so we plan smarter.</Text>
+        <View style={styles.headIcon}>
+          <Jar size={30} color={colors.tealDark} weight="duotone" />
+          <Sparkle size={16} style={styles.headSparkle} />
+        </View>
+        <View style={styles.headText}>
+          {/* One line, shrinking if it must: Android measured the wrapped title one line short and hid "Pantry". */}
+          <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">
+            My Pantry
+          </Text>
+          <Text style={styles.sub}>{rows.length > 0 ? `${rows.length} ${rows.length === 1 ? 'item' : 'items'} at home, used before we buy.` : 'What you already have, so we never buy it twice.'}</Text>
         </View>
       </View>
 
@@ -256,11 +256,12 @@ export function PantryScreen() {
 
       {rows.length === 0 && !loading ? (
         <View style={styles.empty}>
-          <View style={styles.emptyArt}>
-            <IngredientArt id="atta" size={58} />
-            <IngredientArt id="onion" size={48} />
-            <IngredientArt id="tomato" size={48} />
+          <View style={styles.shelf}>
+            <IngredientArt id="atta" size={56} />
+            <IngredientArt id="onion" size={46} />
+            <IngredientArt id="tomato" size={46} />
           </View>
+          <View style={styles.shelfBoard} />
           <Text style={styles.emptyTitle}>Your shelves are empty</Text>
           <Text style={styles.emptyBody}>Add what is already in your kitchen and the next plan will not buy it again.</Text>
         </View>
@@ -316,26 +317,29 @@ export function PantryScreen() {
           );
         })}
 
-      <TealBrushButton title="Add item" onPress={() => setSheet('browse')} icon={<Plus size={16} color={colors.white} weight="bold" />} style={{ marginTop: space.xl, minWidth: 210 }} testID="pantry-add" />
-
-      <View style={styles.tiles}>
-        <Tap onPress={() => openWords('fridge')} style={styles.tile} accessibilityLabel="Scan fridge, type what you see" scaleTo={0.95}>
-          <Blob color={colors.tealSoft} variant={0} />
-          <Sparkle size={20} flip style={{ position: 'absolute', left: -8, top: -6 }} />
-          <Above style={styles.tileInner}>
-            <Camera size={26} color={colors.ink} />
-            <Text style={styles.tileTitle}>Scan fridge</Text>
-            <Text style={styles.tileSub}>(type it for now)</Text>
-          </Above>
+      {/* Three ways to fill the shelves: pick, type a list, or say it. */}
+      <Text style={styles.addLabel}>{rows.length ? 'Add more' : 'Fill your shelves'}</Text>
+      <View style={styles.actions}>
+        <Tap onPress={() => setSheet('browse')} style={[styles.action, styles.actionMain]} accessibilityLabel="Add items: pick from the list" scaleTo={0.96} testID="pantry-add">
+          <View style={[styles.actionIcon, styles.actionIconMain]}>
+            <Plus size={20} color={colors.white} weight="bold" />
+          </View>
+          <Text style={[styles.actionTitle, { color: colors.white }]}>Add items</Text>
+          <Text style={[styles.actionSub, { color: 'rgba(255,255,255,0.85)' }]}>Pick from list</Text>
         </Tap>
-        <Tap onPress={() => openWords('voice')} style={styles.tile} accessibilityLabel="Add by voice" scaleTo={0.95}>
-          <Blob color={colors.amberSoft} variant={1} />
-          <Sparkle size={20} style={{ position: 'absolute', right: -8, top: -6 }} />
-          <Above style={styles.tileInner}>
-            <Microphone size={26} color={colors.ink} />
-            <Text style={styles.tileTitle}>Add by</Text>
-            <Text style={styles.tileTitle}>voice</Text>
-          </Above>
+        <Tap onPress={() => openWords('fridge')} style={styles.action} accessibilityLabel="Type what is in your fridge" scaleTo={0.96} testID="pantry-type">
+          <View style={[styles.actionIcon, { backgroundColor: colors.tealSoft }]}>
+            <NotePencil size={20} color={colors.tealDark} weight="bold" />
+          </View>
+          <Text style={styles.actionTitle}>Type it</Text>
+          <Text style={styles.actionSub}>A quick list</Text>
+        </Tap>
+        <Tap onPress={() => openWords('voice')} style={styles.action} accessibilityLabel="Add by voice" scaleTo={0.96} testID="pantry-voice">
+          <View style={[styles.actionIcon, { backgroundColor: colors.amberSoft }]}>
+            <Microphone size={20} color={colors.amberDark} weight="bold" />
+          </View>
+          <Text style={styles.actionTitle}>Say it</Text>
+          <Text style={styles.actionSub}>By voice</Text>
         </Tap>
       </View>
 
@@ -553,23 +557,24 @@ export function PantryScreen() {
 }
 
 const styles = StyleSheet.create({
-  sprig: { position: 'absolute', right: 6, top: 62 },
   saveState: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   saving: { fontFamily: font.bodySemi, fontSize: 13, color: colors.inkFaint },
 
-  head: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginBottom: space.lg, paddingRight: 56 },
-  titleWrap: { alignSelf: 'flex-start', paddingRight: 24 },
-  titleSparkle: { position: 'absolute', right: 0, top: -2 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.lg },
+  headIcon: { width: 56, height: 56, borderRadius: radius.lg, backgroundColor: colors.tealMist, alignItems: 'center', justifyContent: 'center' },
+  headSparkle: { position: 'absolute', right: -6, top: -6 },
+  headText: { flex: 1, minWidth: 0 },
   title: { ...type.display },
-  sub: { ...type.small },
+  sub: { ...type.small, marginTop: 2 },
 
   guest: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.amberMist, borderRadius: radius.md, padding: space.md, marginBottom: space.md },
   guestText: { flex: 1, ...type.small },
   guestLink: { fontFamily: font.bodyBold, color: colors.ink, textDecorationLine: 'underline' },
 
-  empty: { alignItems: 'center', paddingVertical: space.xl },
-  emptyArt: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
-  emptyTitle: { ...type.h2, marginTop: space.sm },
+  empty: { alignItems: 'center', paddingVertical: space.xl, paddingHorizontal: space.lg, borderRadius: radius.lg, backgroundColor: colors.paperWarm, borderWidth: 1, borderColor: colors.lineSoft },
+  shelf: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
+  shelfBoard: { width: 170, height: 6, borderRadius: 3, backgroundColor: colors.amberSoft, marginTop: 2 },
+  emptyTitle: { ...type.h2, marginTop: space.md },
   emptyBody: { ...type.body, textAlign: 'center', marginTop: 4, maxWidth: 290 },
 
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 6 },
@@ -584,11 +589,14 @@ const styles = StyleSheet.create({
   stepBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.tealSoft, alignItems: 'center', justifyContent: 'center' },
   stepVal: { ...type.moneySm, minWidth: 56, textAlign: 'center' },
 
-  tiles: { flexDirection: 'row', gap: space.lg, marginTop: space.xl, paddingHorizontal: space.sm },
-  tile: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: space.lg, minHeight: 104 },
-  tileInner: { alignItems: 'center' },
-  tileTitle: { fontFamily: font.bodyBold, fontSize: 15, color: colors.ink, lineHeight: 19, marginTop: 2 },
-  tileSub: { ...type.caption, color: colors.inkSoft },
+  addLabel: { fontFamily: font.bodyBold, fontSize: 13, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.inkFaint, marginTop: space.xl, marginBottom: space.sm },
+  actions: { flexDirection: 'row', gap: space.sm },
+  action: { flex: 1, minWidth: 0, minHeight: 112, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.line, justifyContent: 'flex-end' },
+  actionMain: { backgroundColor: colors.teal, borderColor: colors.teal, borderBottomWidth: 3, borderBottomColor: colors.tealDark },
+  actionIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', marginBottom: 'auto' },
+  actionIconMain: { backgroundColor: 'rgba(255,255,255,0.22)' },
+  actionTitle: { fontFamily: font.bodyBold, fontSize: 15.5, color: colors.ink, marginTop: space.md },
+  actionSub: { ...type.caption, color: colors.inkSoft },
 
   searchWrap: { flexDirection: 'row', alignItems: 'center', gap: space.sm, borderWidth: 1.5, borderColor: colors.line, borderRadius: radius.md, paddingHorizontal: space.md, marginBottom: space.md, backgroundColor: colors.paperWarm },
   searchInput: { flex: 1, minWidth: 0, fontFamily: font.bodyMedium, fontSize: 16, color: colors.ink, paddingVertical: 12, ...WEB_INPUT_RESET },

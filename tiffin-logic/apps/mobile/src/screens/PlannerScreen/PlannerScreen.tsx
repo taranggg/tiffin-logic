@@ -4,7 +4,7 @@ import type { Diet, Goal, PlanInput, Slot } from '../../api';
 import { useApp, useAuth } from '../../providers';
 import { Banner, BrushLabel, IdliStand, WetGrinder, Chip, FieldRow, InlineError, IconButton, MascotSays, type Mood, PrimaryButton, ProgressBar, Screen, Stepper, Tap } from '../../components';
 import { useShake, useVoice } from '../../hooks';
-import { DIET_SHORT, GOAL_LABEL, SHORT_APPLIANCE, daysLabel, peopleLabel, rupees } from '../../utils';
+import { DIET_SHORT, GOAL_LABEL, SHORT_APPLIANCE, daysLabel, dietsLabel, peopleLabel, primaryDiet, rupees, sortDiets } from '../../utils';
 import { haptic, outsideRanchi } from '../../services';
 import { DIET_HI, GOAL_HI, useT, type Key } from '../../i18n';
 import { parseSpokenRupees, LIMITS, QUESTIONS, budgetTightness, firstInvalidStep, hasErrors, parseRupees, perMealPreview, questionIndex, stepErrors, validatePlanner, type FieldErrors, type PlannerDraft, type Question } from '../../logic';
@@ -114,7 +114,7 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
     adults: draft?.adults ?? 1,
     children: draft?.children ?? 0,
     appliances: draft?.appliances ?? ['stove', 'pressure_cooker'],
-    diet: draft?.diet ?? 'veg',
+    diets: draft?.diets?.length ? draft.diets : [draft?.diet ?? 'veg'],
     goal: draft?.goal ?? 'balanced',
   }));
   // Custom length: open when chosen, or when the saved plan's length isn't one of the presets.
@@ -226,7 +226,9 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
       adults: form.adults,
       children: form.children,
       appliances: form.appliances,
-      diet: form.diet,
+      // `diet` speaks for the table (older servers read only it); `diets` only when there is a mix.
+      diet: primaryDiet(form.diets),
+      ...(form.diets.length > 1 ? { diets: sortDiets(form.diets) } : {}),
       goal: form.goal,
     };
     setDraft(input);
@@ -264,6 +266,7 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
           mood: 'cooking',
         };
       case 'diet':
+        if (shown.diets) return { text: t('planner.q.diet'), sub: t('planner.diet.none'), mood: 'oops' };
         return { text: t('planner.q.diet'), sub: t('planner.diet.sub'), mood: 'eating' };
       case 'goal':
         return { text: t('planner.q.goal'), sub: t('planner.goal.sub'), mood: form.goal === 'balanced' ? 'think' : 'healthy' };
@@ -460,11 +463,15 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
             </>
           ) : null}
 
-          {q === 'diet'
-            ? DIETS.map((d) => (
-                <OptionRow key={d} icon={DIET_ICON[d]} title={dietName(d)} line={t(`diet.${d}.line`)} on={form.diet === d} onPress={() => pickAndGo(() => set('diet', d))} testID={`diet-${d}`} />
-              ))
-            : null}
+          {q === 'diet' ? (
+            <>
+              {DIETS.map((d) => (
+                <OptionRow key={d} multi icon={DIET_ICON[d]} title={dietName(d)} line={t(`diet.${d}.line`)} on={form.diets.includes(d)} onPress={() => set('diets', toggleIn(form.diets, d))} testID={`diet-${d}`} />
+              ))}
+              {form.diets.length > 1 ? <Text style={styles.dietMix}>{t('planner.diet.mix')}</Text> : null}
+              {shown.diets ? <InlineError message={shown.diets} /> : null}
+            </>
+          ) : null}
 
           {q === 'goal'
             ? GOALS.map((g) => (
@@ -498,7 +505,7 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
                 trailing="edit" onPress={() => edit('kitchen')}
                 error={errors.appliances}
               />
-              <FieldRow icon={<Leaf size={22} color={colors.leaf} />} label={t('planner.row.diet')} value={dietName(form.diet)} trailing="edit" onPress={() => edit('diet')} />
+              <FieldRow icon={<Leaf size={22} color={colors.leaf} />} label={t('planner.row.diet')} value={form.diets.length ? dietsLabel(form.diets, lang === 'hi' ? DIET_HI : DIET_SHORT) : t('planner.nonePicked')} trailing="edit" onPress={() => edit('diet')} error={errors.diets} />
               <FieldRow icon={<Target size={22} color={colors.red} />} label={t('planner.row.goal')} value={goalName(form.goal)} trailing="edit" onPress={() => edit('goal')} />
 
               {pantryCount > 0 ? (
@@ -649,7 +656,8 @@ function ShortList({ items, show = 2 }: { items: string[]; show?: number }) {
   );
 }
 
-function OptionRow({ icon, title, line, on, onPress, testID }: { icon: React.ReactNode; title: string; line: string; on: boolean; onPress: () => void; testID?: string }) {
+/** One answer with an icon and a line of help. `multi`: a checkbox (pick several) instead of a radio. */
+function OptionRow({ icon, title, line, on, onPress, testID, multi }: { icon: React.ReactNode; title: string; line: string; on: boolean; onPress: () => void; testID?: string; multi?: boolean }) {
   return (
     <Tap
       onPress={() => {
@@ -657,7 +665,7 @@ function OptionRow({ icon, title, line, on, onPress, testID }: { icon: React.Rea
         onPress();
       }}
       scaleTo={0.98}
-      accessibilityRole="radio"
+      accessibilityRole={multi ? 'checkbox' : 'radio'}
       accessibilityState={{ selected: on, checked: on }}
       accessibilityLabel={`${title}. ${line}`}
       style={[styles.option, on && styles.optionOn]} testID={testID}>
@@ -666,7 +674,7 @@ function OptionRow({ icon, title, line, on, onPress, testID }: { icon: React.Rea
         <Text style={styles.optionTitle}>{title}</Text>
         <Text style={styles.optionLine}>{line}</Text>
       </View>
-      <View style={[styles.radio, on && styles.radioOn]}>{on ? <Check size={13} color={colors.white} weight="bold" /> : null}</View>
+      <View style={[multi ? styles.box : styles.radio, on && styles.radioOn]}>{on ? <Check size={13} color={colors.white} weight="bold" /> : null}</View>
     </Tap>
   );
 }
@@ -742,6 +750,7 @@ const styles = StyleSheet.create({
   optionLine: { ...type.caption, color: colors.inkSoft },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.8, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.8, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
+  dietMix: { ...type.small, marginTop: space.xs, marginHorizontal: space.xs },
   radioOn: { backgroundColor: colors.teal, borderColor: colors.teal },
 
   review: { marginTop: -space.sm },

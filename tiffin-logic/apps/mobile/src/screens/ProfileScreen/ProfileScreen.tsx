@@ -5,7 +5,7 @@ import { useApp, useAuth, useBusy, useFeedback } from '../../providers';
 import { clearGuestPlans, detectArea, favouriteIds, locationAllowed, pendingGuestPlans } from '../../services';
 import { Above, Avatar, Banner, BowlPhoto, BrushShape, Sparkle, WavyRule, ErrorNote, IconButton, PrimaryButton, Screen, SecondaryButton, SectionHead, Sheet, Tap, TextLink, Toggle, TopBar } from '../../components';
 import { food, ArrowsClockwise, Bell, CaretRight, CookingPot, Crown, Heart, Jar, Leaf, MapPin, SignIn, SignOut, Translate, Trash, Users } from '../../constants';
-import { DIET_SHORT, GOAL_LABEL, SHORT_APPLIANCE, dateRange, displayName, rupees } from '../../utils';
+import { GOAL_LABEL, SHORT_APPLIANCE, dateRange, dietsLabel, dietsOf, displayName, rupees } from '../../utils';
 import { colors, font, radius, space, type } from '../../theme';
 
 /** 08 · Profile & history — "Make next week easier." */
@@ -131,7 +131,7 @@ export function ProfileScreen() {
 
   const name = displayName(user?.email);
   const appliances = draft?.appliances ?? currentPlan?.input.appliances ?? [];
-  const diet = draft?.diet ?? currentPlan?.input.diet ?? 'veg';
+  const diet = dietsLabel(dietsOf(draft ?? currentPlan?.input ?? { diet: 'veg' }));
   const kitchen = appliances.length > 0 ? appliances.map((a) => SHORT_APPLIANCE[a] ?? a).join(', ') : 'Not set yet';
   const pantryCount = Object.keys(pantry).length;
 
@@ -161,7 +161,7 @@ export function ProfileScreen() {
           </Tap>
           <View style={styles.tagRow}>
             <Leaf size={16} color={colors.leaf} weight="bold" />
-            <Text style={styles.tag}>{DIET_SHORT[diet] ?? diet}</Text>
+            <Text style={styles.tag}>{diet}</Text>
             <View style={styles.tagDivider} />
             <Translate size={16} color={colors.redDark} weight="bold" />
             <Text style={styles.tag}>{settings.lang === 'hi' ? 'हिंदी' : 'English'}</Text>
@@ -245,7 +245,7 @@ export function ProfileScreen() {
               <Text style={styles.planMeta}>
                 <Text style={styles.planCost}>{rupees(p.budget.total_eaten_cost_inr)}</Text>
                 {' · '}
-                {GOAL_LABEL[p.input.goal ?? 'balanced']} · {DIET_SHORT[p.input.diet] ?? p.input.diet}
+                {GOAL_LABEL[p.input.goal ?? 'balanced']} · {dietsLabel(dietsOf(p.input))}
               </Text>
             </Tap>
             <Tap onPress={() => repeat(p)} style={styles.repeat} scaleTo={0.9} accessibilityLabel={`Repeat plan ${range}`} disabled={busyId === p.id}>

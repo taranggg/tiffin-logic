@@ -3,6 +3,7 @@ import {
   buildPlan,
   PlannerInputError,
   RECIPE_MAP,
+  dietLabel,
   recipeAllowedForPlan,
   swapMeal,
   type PlannerInput,
@@ -169,7 +170,7 @@ export class PlansService {
     }
     if (!recipeAllowedForPlan(recipe, plan.input)) {
       throw new BadRequestException(
-        `${recipe.name} cannot go into this plan: it does not fit the ${plan.input.diet} diet or needs an appliance this kitchen does not have.`,
+        `${recipe.name} cannot go into this plan: it does not fit the ${dietLabel(plan.input)} diet or needs an appliance this kitchen does not have.`,
       );
     }
     const exists = plan.meals.some((m) => m.day === dto.day && m.slot === dto.slot);

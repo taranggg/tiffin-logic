@@ -63,7 +63,10 @@ export interface PlanInput {
   children: number;
   child_portion_factor?: number;
   appliances: string[];
+  /** The most permissive of `diets` (older servers and labels read this). */
   diet: Diet;
+  /** Several diets at one table; a dish is allowed when it fits any of them. */
+  diets?: Diet[];
   goal?: Goal;
   pantry?: Record<string, number>;
   /** The user's own market prices: ingredient id → ₹ per kg. */

@@ -1,7 +1,8 @@
 import {
   appliancesAllowRecipe,
-  dietAllowsRecipe,
-  recipeBreaksDiet,
+  dietLabel,
+  dietsOf,
+  recipeFitsDiets,
   RECIPES,
   type Appliance,
   type Diet,
@@ -328,14 +329,14 @@ function detectBlockedDish(
     const matched = tokens.filter((token) => msg.includes(token)).length;
     if (matched < 2 || matched <= (best?.matched ?? 0)) continue;
 
-    const blockedByDiet = !dietAllowsRecipe(input.diet, recipe) || recipeBreaksDiet(recipe, input.diet);
+    const blockedByDiet = !recipeFitsDiets(recipe, input);
     const blockedByKitchen = !appliancesAllowRecipe(recipe, input.appliances);
     if (!blockedByDiet && !blockedByKitchen) continue;
 
     best = {
       name: recipe.name,
       reason: blockedByDiet
-        ? `not part of a ${input.diet} plan`
+        ? `not part of a ${dietLabel(input)} plan`
         : 'needs an appliance this kitchen does not have',
       matched,
     };
@@ -385,8 +386,8 @@ export class RulesProvider implements AiProvider {
     // non-veg dish, or (b) quietly switch the household to non-veg. It gets an
     // explicit refusal and the instruction for how to actually get it.
     const forbiddenWord = MEAT_WORDS.find((word) => msg.includes(word));
-    if (forbiddenWord && !dietAllowsWord(input.diet, forbiddenWord)) {
-      const dietName = input.diet === 'egg' ? 'egg' : input.diet;
+    if (forbiddenWord && !dietsOf(input).some((d) => dietAllowsWord(d, forbiddenWord))) {
+      const dietName = dietLabel(input);
       return {
         reply: `${forbiddenWord[0].toUpperCase()}${forbiddenWord.slice(1)} is not part of a ${dietName} plan, so I have not added it. Say "make it non-veg" if you want the whole week to include it.`,
         intent: { kind: 'none', reason: `not part of a ${dietName} plan` },

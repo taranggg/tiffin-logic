@@ -55,7 +55,14 @@ function serveStatic(req, res) {
   let filePath = join(ROOT, normalize(urlPath).replace(/^(\.\.[/\\])+/, ''));
 
   if (urlPath === '/' || !existsSync(filePath) || statSync(filePath).isDirectory()) {
-    // SPA fallback
+    // A missing file (stale hashed asset after a rebuild) must 404, not come
+    // back as index.html with a 200, or images silently render blank.
+    if (extname(urlPath) && urlPath !== '/') {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not found');
+      return;
+    }
+    // SPA fallback for app routes
     filePath = join(ROOT, 'index.html');
   }
   if (!existsSync(filePath)) {

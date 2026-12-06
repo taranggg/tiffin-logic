@@ -1,6 +1,7 @@
 import { useFonts } from 'expo-font';
 import React from 'react';
-import { Platform, SafeAreaView, StatusBar, StyleSheet } from 'react-native';
+import { Platform, StatusBar, StyleSheet } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { AuthProvider, BusyProvider, CelebrateProvider, FeedbackProvider } from '../providers';
 import { MascotGallery } from '../screens';
 import { colors } from '../theme';
@@ -14,7 +15,9 @@ export default function App() {
   if (loaded && Platform.OS === 'web' && typeof window !== 'undefined' && window.location.hash === '#mascots') return <MascotGallery />;
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaProvider>
+    {/* Pads for the status bar, notch/camera cutout and gesture bar on iOS and Android alike. */}
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
       <StatusBar barStyle="dark-content" />
       {!loaded ? (
         <Splash />
@@ -30,6 +33,7 @@ export default function App() {
         </AuthProvider>
       )}
     </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 

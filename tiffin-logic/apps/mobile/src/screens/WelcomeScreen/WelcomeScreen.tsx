@@ -165,8 +165,8 @@ const styles = StyleSheet.create({
   stepLabel: { fontFamily: font.bodySemi, fontSize: 13, color: colors.ink },
   stepLine: { width: 34, height: 2, borderRadius: 1, backgroundColor: colors.line, marginBottom: 20 },
 
-  actions: { gap: space.xs, marginTop: space.xl },
-  cta: { alignSelf: 'center', minWidth: 260 },
+  actions: { gap: space.sm, marginTop: 'auto', paddingTop: space.xl },
+  cta: { alignSelf: 'stretch' },
   link: { alignSelf: 'center', paddingVertical: space.sm, minHeight: 44, justifyContent: 'center' },
   linkPair: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.md, flexWrap: 'wrap' },
   dot: { fontFamily: font.bodyBold, fontSize: 16, color: colors.inkFaint },

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
+import { requireOptionalNativeModule } from 'expo';
 
 /** The slice of expo-speech-recognition this hook uses. */
 interface NativeRecognizer {
@@ -21,6 +22,10 @@ let nativeModule: NativeRecognizer | null | undefined;
 function nativeRecognizer(): NativeRecognizer | null {
   if (nativeModule !== undefined) return nativeModule;
   if (Platform.OS === 'web') return (nativeModule = null);
+  // Probe for the native side first. In dev, Metro reports an error thrown
+  // while a module initialises as fatal before our catch below sees it, so
+  // requiring the package in Expo Go would crash even inside try/catch.
+  if (!requireOptionalNativeModule('ExpoSpeechRecognition')) return (nativeModule = null);
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const mod = require('expo-speech-recognition') as { ExpoSpeechRecognitionModule?: NativeRecognizer };

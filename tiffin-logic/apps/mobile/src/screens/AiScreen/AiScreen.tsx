@@ -162,9 +162,6 @@ export function AiScreen() {
       ]);
       if (turn.plan && planChanged) setPlan(turn.plan);
       if (turn.pantry) setPantry(Object.fromEntries(turn.pantry.map((r) => [r.ingredient_id, r.qty_g])));
-      if (planChanged && typeof costAfter === 'number' && typeof costBefore === 'number') {
-        notify(costAfter < costBefore ? `Plan updated. You save ${rupees(costBefore - costAfter)}` : 'Plan updated', 'success');
-      }
       if (canSpeak) speaker.speak(turn.reply);
       const next = await runActions(turn.client_actions ?? [], turn.plan ?? plan);
       if (next) {

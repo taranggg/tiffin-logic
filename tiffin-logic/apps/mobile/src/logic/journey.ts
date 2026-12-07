@@ -7,7 +7,7 @@
  *
  * Pure — unit-tested in tests/journey.test.ts.
  */
-import type { Slot } from '../api';
+import type { PlusFeature, Slot } from '../api';
 import type { Question } from './validation';
 
 export type TabName = 'week' | 'grocery' | 'chat' | 'pantry' | 'profile';
@@ -28,7 +28,8 @@ export type Route =
   | { name: 'signin'; reason?: 'save' | 'chat' | 'pantry' | 'household' | 'history' }
   | { name: 'household' }
   | { name: 'favourites' }
-  | { name: 'wrap' };
+  | { name: 'wrap' }
+  | { name: 'plus'; feature?: PlusFeature };
 
 export type Direction = 'forward' | 'back' | 'fade';
 

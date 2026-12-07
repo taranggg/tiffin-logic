@@ -28,3 +28,10 @@ export async function toggleFavourite(id: string): Promise<boolean> {
   }
   return on;
 }
+
+/** Put a recipe in (or take it out of) favourites, whatever its state was. */
+export async function setFavourite(id: string, on: boolean): Promise<void> {
+  const ids = await favouriteIds();
+  if (ids.includes(id) === on) return;
+  await toggleFavourite(id);
+}

@@ -23,4 +23,4 @@ export {
   filterRecipesForSlot,
 } from './filter.js';
 export { scoreRecipes, pantryCoverage, type ScoredRecipe } from './scoring.js';
-export { buildGroceryList } from './grocery.js';
+export { buildGroceryList, quoteIngredient, type IngredientQuote } from './grocery.js';

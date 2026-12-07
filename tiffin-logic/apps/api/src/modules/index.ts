@@ -1,5 +1,7 @@
 export { AiModule } from './ai/index.js';
 export { AuthModule } from './auth/index.js';
+export { BillingModule } from './billing/index.js';
+export { GroceryModule } from './grocery/index.js';
 export { HealthModule } from './health/index.js';
 export { HouseholdsModule } from './households/index.js';
 export { IngredientsModule } from './ingredients/index.js';

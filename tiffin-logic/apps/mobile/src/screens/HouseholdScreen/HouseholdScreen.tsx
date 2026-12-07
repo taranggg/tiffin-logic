@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { api, type HouseholdView } from '../../api';
-import { useApp, useAuth, useBusy, useFeedback } from '../../providers';
+import { useApp, useAuth, useBusy, useFeedback, usePlus } from '../../providers';
 import { Avatar, Banner, Body, Label, Small, ErrorNote, Field, PrimaryButton, Screen, SecondaryButton, SectionHead, Sheet, SkeletonRows, TextLink, TiffinCarrier, Title, TopBar, WavyRule } from '../../components';
 import { Envelope, Users } from '../../constants';
-import { validateEmail } from '../../logic';
+import { lockedFeature, validateEmail } from '../../logic';
 import { colors, font, radius, space, type } from '../../theme';
 
 type Confirm = { kind: 'remove'; userId: string; who: string } | { kind: 'leave' } | null;
@@ -18,6 +18,7 @@ export function HouseholdScreen() {
   const { user } = useAuth();
   const { back, go } = useApp();
   const { notify } = useFeedback();
+  const plus = usePlus();
   const [view, setView] = useState<HouseholdView | null | undefined>(undefined);
   const [email, setEmail] = useState('');
   const [emailTouched, setEmailTouched] = useState(false);
@@ -47,7 +48,9 @@ export function HouseholdScreen() {
       await action();
       if (success) notify(success, 'success');
     } catch (e) {
-      setError(e);
+      // Starting or growing a household is Plus: go there instead of showing an error.
+      if (lockedFeature(e)) go({ name: 'plus', feature: 'household' });
+      else setError(e);
     } finally {
       setBusy(null);
     }
@@ -99,14 +102,20 @@ export function HouseholdScreen() {
         <>
           <Body>One plan for the whole family: everyone sees the same week, and the shopping list is the same list. Anyone you add can swap a meal, and the engine re-costs it for everybody.</Body>
           <PrimaryButton
-            title="Create our household"
+            title={plus.has('household') ? 'Create our household' : 'Create our household with Plus'}
             loadingTitle="Creating…"
-            onPress={() => void run('create', async () => setView(await api.createHousehold()), 'Household created')}
+            onPress={() =>
+              plus.has('household')
+                ? void run('create', async () => setView(await api.createHousehold()), 'Household created')
+                : go({ name: 'plus', feature: 'household' })
+            }
             loading={busy === 'create'}
             icon={<Users size={20} color={colors.white} weight="bold" />}
             style={{ marginTop: space.xl }}
           />
-          <Small style={{ marginTop: space.md, color: colors.inkFaint }}>If someone already invited you, their household appears here the moment you sign in.</Small>
+          <Small style={{ marginTop: space.md, color: colors.inkFaint }}>
+            If someone already invited you, their household appears here the moment you sign in. Joining a household is free.
+          </Small>
         </>
       ) : null}
 

@@ -4,7 +4,11 @@ import type {
   AiTurn,
   AuthSession,
   AuthUser,
+  BillingCatalog,
+  BillingPeriod,
   Diet,
+  Entitlements,
+  ExtraGroceryItem,
   HouseholdView,
   IngredientInfo,
   PantryParse,
@@ -64,8 +68,12 @@ export const api = {
 
   // ---- AI (phase 2) ----
   /** Words in, a re-planned week out. The engine computes every number. */
-  aiChat: (planId: string, message: string) =>
-    request<AiTurn>('/ai/chat', { method: 'POST', body: JSON.stringify({ plan_id: planId, message }), timeoutMs: SLOW_TIMEOUT_MS }),
+  aiChat: (planId: string | null, message: string, context: { today_day?: number; prices?: Record<string, number> } = {}) =>
+    request<AiTurn>('/ai/chat', {
+      method: 'POST',
+      body: JSON.stringify({ ...(planId ? { plan_id: planId } : {}), message, context }),
+      timeoutMs: SLOW_TIMEOUT_MS,
+    }),
 
   /** "I have paneer, rice, dal" — stock gets used before buying more. */
   aiFridge: (planId: string, text: string) =>
@@ -76,6 +84,21 @@ export const api = {
 
   aiMessages: (planId: string) =>
     request<AiMessage[]>(`/ai/plans/${encodeURIComponent(planId)}/messages`),
+
+  // ---- Tiffin Logic Plus ----
+  billingPlans: () => request<BillingCatalog>('/billing/plans'),
+  entitlements: () => request<Entitlements>('/billing/me'),
+  checkout: (period: BillingPeriod) =>
+    request<Entitlements>('/billing/checkout', { method: 'POST', body: JSON.stringify({ period }) }),
+  cancelPlus: () => request<Entitlements>('/billing/cancel', { method: 'POST', body: '{}' }),
+
+  // ---- Shopping-list extras ----
+  /** "2 kg sugar, dish soap" → lines priced by the engine (unknown items stay unpriced). */
+  groceryQuote: (text: string, prices?: Record<string, number>) =>
+    request<{ items: ExtraGroceryItem[]; unmatched: string[] }>('/grocery/quote', {
+      method: 'POST',
+      body: JSON.stringify({ text, ...(prices && Object.keys(prices).length ? { prices } : {}) }),
+    }),
 
   // ---- Household (family plan) ----
   /** Null when you have no household; a pending invite is accepted on this call. */

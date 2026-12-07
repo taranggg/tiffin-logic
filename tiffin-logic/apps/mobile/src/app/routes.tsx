@@ -11,6 +11,7 @@ import {
   PantryScreen,
   PlannerScreen,
   PlanScreen,
+  PlusScreen,
   ProfileScreen,
   RecipeScreen,
   SignInScreen,
@@ -63,6 +64,8 @@ export function renderRoute(route: Route) {
       return <FavouritesScreen />;
     case 'wrap':
       return <WrapScreen />;
+    case 'plus':
+      return <PlusScreen feature={route.feature} />;
     default:
       return <WelcomeScreen />;
   }

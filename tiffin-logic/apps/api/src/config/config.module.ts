@@ -23,6 +23,10 @@ export function describeConfig(config: AppConfig, logger = new Logger('Config'))
       ? `AI: ${config.ai.model} (${config.ai.dailyLimit} requests/user/day) — intents validated against engine shortlists`
       : 'AI: deterministic intent parser (no AI_API_KEY set) — same guardrails, no model calls',
   );
+  logger.log(
+    `Plus: free tier ${config.billing.freeAiDailyLimit} AI/day, ${config.billing.freeSavedPlans} saved plans, ${config.billing.freeMaxDays}-day plans · ` +
+      (config.billing.testPayments ? 'TEST payments (checkout grants Plus, no money taken)' : 'payments not configured'),
+  );
   if (config.env === 'production' && config.corsOrigins === true) {
     logger.warn('CORS: any origin is allowed. Set CORS_ORIGINS to your web app origin(s) in production.');
   }

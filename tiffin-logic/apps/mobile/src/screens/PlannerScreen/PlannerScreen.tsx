@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Diet, Goal, PlanInput, Slot } from '../../api';
-import { useApp, useAuth } from '../../providers';
+import { useApp, useAuth, usePlus } from '../../providers';
 import { Banner, BrushLabel, IdliStand, WetGrinder, Chip, FieldRow, InlineError, IconButton, MascotSays, type Mood, PrimaryButton, ProgressBar, Screen, Stepper, Tap } from '../../components';
 import { useShake, useVoice } from '../../hooks';
 import { DIET_SHORT, GOAL_LABEL, SHORT_APPLIANCE, daysLabel, dietsLabel, peopleLabel, primaryDiet, rupees, sortDiets } from '../../utils';
@@ -93,6 +93,9 @@ const AUTO_ADVANCE_MS = 260;
 export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
   const { draft, setDraft, go, back, plan, pantry, settings, sampleNext, markSample } = useApp();
   const { user } = useAuth();
+  const plus = usePlus();
+  // Free (and guest) plans run up to 7 days; 14 and 30 are Plus.
+  const maxDays = plus.entitlements?.limits.max_days ?? 7;
   const { t, lang, display } = useT();
   const dietName = (d: Diet) => (lang === 'hi' ? DIET_HI[d] : DIET_SHORT[d]);
   const goalName = (g: Goal) => (lang === 'hi' ? GOAL_HI[g] : GOAL_LABEL[g]);
@@ -217,6 +220,10 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
       setEditing(true);
       moveTo(at);
       shake();
+      return;
+    }
+    if (form.days > maxDays) {
+      go({ name: 'plus', feature: 'long_plans' });
       return;
     }
     const input: PlanInput = {
@@ -368,14 +375,16 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
                   key={d.days}
                   on={!customDays && form.days === d.days}
                   onPress={() =>
-                    pickAndGo(() => {
-                      setCustomDays(false);
-                      set('days', d.days);
-                    })
+                    d.days > maxDays
+                      ? go({ name: 'plus', feature: 'long_plans' })
+                      : pickAndGo(() => {
+                          setCustomDays(false);
+                          set('days', d.days);
+                        })
                   }
                   title={daysName(d.days)}
                   line={t(`days.${d.days}`)}
-                  badge={d.badge ? t('days.popular') : undefined}
+                  badge={d.days > maxDays ? 'Plus' : d.badge ? t('days.popular') : undefined}
                   icon={<CalendarBlank size={24} color={!customDays && form.days === d.days ? colors.tealDark : colors.red} weight="duotone" />}
                   role="radio"
                   testID={`days-${d.days}`}

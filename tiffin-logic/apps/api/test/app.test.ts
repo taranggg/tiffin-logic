@@ -57,6 +57,27 @@ describe('Tiffin Logic API', () => {
     createdPlanIds.push(planId);
   });
 
+  it('POST /plans → a 14-day plan as a guest is 402 with the Plus feature named', async () => {
+    const res = await request(app.getHttpServer()).post('/plans').send({ ...specExample, duration_days: 14 });
+    expect(res.status).toBe(402);
+    expect(res.body).toMatchObject({ error: 'PlusRequired', feature: 'long_plans' });
+  });
+
+  it('GET /billing/plans → prices and the Plus feature list, signed out', async () => {
+    const res = await request(app.getHttpServer()).get('/billing/plans');
+    expect(res.status).toBe(200);
+    expect(res.body.prices.monthly.price_inr).toBeGreaterThan(0);
+    expect(res.body.features.map((f: { id: string }) => f.id)).toContain('household');
+  });
+
+  it('POST /grocery/quote → engine-priced extras, unknown items unpriced', async () => {
+    const res = await request(app.getHttpServer()).post('/grocery/quote').send({ text: '1 kg sugar, dish soap' });
+    expect(res.status).toBe(200);
+    expect(res.body.items[0]).toMatchObject({ ingredient_id: 'sugar', qty_to_buy_g: 1000 });
+    expect(res.body.items[0].cost_inr).toBeGreaterThan(0);
+    expect(res.body.items[1]).toMatchObject({ ingredient_id: null, cost_inr: null });
+  });
+
   it('GET /plans/:id → same plan back', async () => {
     const res = await request(app.getHttpServer()).get(`/plans/${planId}`);
     expect(res.status).toBe(200);

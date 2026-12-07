@@ -50,6 +50,27 @@ export interface AppConfig {
     /** Chat/phrase edits per user per day (spec: AI is metered). */
     dailyLimit: number;
   } | null;
+  /**
+   * Tiffin Logic Plus. Free and Plus differ in limits and locked features; the
+   * numbers live here so they can be tuned without a deploy of the app.
+   */
+  billing: {
+    /** AI requests per day on the free tier. */
+    freeAiDailyLimit: number;
+    /** AI requests per day on Plus. */
+    plusAiDailyLimit: number;
+    /** Saved plans a free account keeps (Plus is unlimited). */
+    freeSavedPlans: number;
+    /** Longest plan a free account can build, in days. */
+    freeMaxDays: number;
+    /**
+     * Test payments: checkout activates Plus immediately with no money taken.
+     * On by default outside production, off in production unless set, and
+     * refused there unless BILLING_TEST_PAYMENTS is explicitly "true". Real
+     * payments (Razorpay / RevenueCat) replace this path when they are wired.
+     */
+    testPayments: boolean;
+  };
 }
 
 export class ConfigError extends Error {
@@ -106,6 +127,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     .filter(Boolean);
 
   const aiKey = env.AI_API_KEY?.trim();
+  const testPaymentsRaw = env.BILLING_TEST_PAYMENTS?.trim().toLowerCase();
+  const testPayments = testPaymentsRaw === undefined || testPaymentsRaw === '' ? nodeEnv !== 'production' : testPaymentsRaw === 'true';
 
   return {
     env: nodeEnv,
@@ -126,5 +149,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
           dailyLimit: positiveInt(env.AI_DAILY_LIMIT, 40, 'AI_DAILY_LIMIT'),
         }
       : null,
+    billing: {
+      freeAiDailyLimit: positiveInt(env.FREE_AI_DAILY_LIMIT, 10, 'FREE_AI_DAILY_LIMIT'),
+      plusAiDailyLimit: positiveInt(env.PLUS_AI_DAILY_LIMIT, 100, 'PLUS_AI_DAILY_LIMIT'),
+      freeSavedPlans: positiveInt(env.FREE_SAVED_PLANS, 3, 'FREE_SAVED_PLANS'),
+      freeMaxDays: positiveInt(env.FREE_MAX_DAYS, 7, 'FREE_MAX_DAYS'),
+      testPayments,
+    },
   };
 }

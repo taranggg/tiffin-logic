@@ -19,12 +19,12 @@ const AI_BURST_LIMIT = { default: { limit: 20, ttl: 60_000 } };
 export class AiController {
   constructor(private readonly ai: AiService) {}
 
-  /** Chat edit: change the week in words. */
+  /** The assistant: change the week, or anything else in the app, in words. */
   @Post('chat')
   @HttpCode(200)
   @Throttle(AI_BURST_LIMIT)
   chat(@CurrentUser() user: AuthUser, @Body() dto: ChatDto) {
-    return this.ai.chat(user, dto.plan_id, dto.message);
+    return this.ai.chat(user, dto.plan_id ?? null, dto.message, dto.context ?? {});
   }
 
   /** Fridge/pantry: "paneer, rice, dal" — those get used before buying more. */

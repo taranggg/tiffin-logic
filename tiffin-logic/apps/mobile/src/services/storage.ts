@@ -41,6 +41,8 @@ export const keys = {
   samplePlan: 'tiffin.samplePlanId',
   /** The user's own market prices: ingredient id → ₹ per kg. Kept on this device. */
   prices: 'tiffin.prices',
+  /** Shopping-list items added by hand or by the assistant, on top of the plan's list. */
+  groceryExtras: 'tiffin.groceryExtras',
 };
 
 export type Lang = 'en' | 'hi';

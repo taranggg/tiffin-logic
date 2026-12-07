@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import {
   buildPlan,
   PlannerInputError,
@@ -9,6 +9,7 @@ import {
   type PlannerInput,
   type PlanResult,
 } from '@tiffin-logic/planner-engine';
+import { BillingService, PlusRequiredException } from '../billing/index.js';
 import { HouseholdsService } from '../households/households.service.js';
 import type { ClaimPlansDto } from './dto/claim-plans.dto.js';
 import type { CreatePlanDto } from './dto/create-plan.dto.js';
@@ -30,7 +31,36 @@ export class PlansService {
   constructor(
     @Inject(PLANS_REPOSITORY) private readonly repo: PlansRepository,
     private readonly households: HouseholdsService,
+    /** Plus limits. Always provided by PlansModule; optional so unit tests can build a bare service. */
+    @Optional() private readonly billing?: BillingService,
   ) {}
+
+  /** Free accounts (and guests) plan up to 7 days; longer plans are Plus. */
+  async assertPlanLength(days: number, userId: string | null | undefined): Promise<void> {
+    if (!this.billing) return;
+    const ent = await this.billing.entitlements(userId);
+    if (days > ent.limits.max_days) {
+      throw new PlusRequiredException(
+        'long_plans',
+        `Plans longer than ${ent.limits.max_days} days are part of Tiffin Logic Plus.`,
+      );
+    }
+  }
+
+  /** Free accounts keep a few saved weeks; Plus keeps every one. */
+  private async assertRoomForPlan(userId: string): Promise<void> {
+    if (!this.billing) return;
+    const ent = await this.billing.entitlements(userId);
+    const cap = ent.limits.saved_plans;
+    if (cap === null) return;
+    const own = (await this.repo.findAll(userId, [])).filter((p) => p.user_id === userId);
+    if (own.length >= cap) {
+      throw new PlusRequiredException(
+        'unlimited_history',
+        `The free plan keeps ${cap} saved weeks. Remove an old week in Profile, or get Plus to keep them all.`,
+      );
+    }
+  }
 
   /** Emergency-brake content check: the engine validates, this catches regressions in prod. */
   private assertPlanSane(plan: StoredPlan, context: string): void {
@@ -60,6 +90,9 @@ export class PlansService {
       await this.households.assertMember(householdId, userId);
     }
 
+    await this.assertPlanLength(Number(plannerFields.duration_days ?? 7), userId);
+    if (userId) await this.assertRoomForPlan(userId);
+
     const result = this.runEngine(plannerFields as PlannerInput);
     const stored: StoredPlan = {
       ...result,
@@ -80,6 +113,7 @@ export class PlansService {
    */
   async reapply(id: string, changes: Partial<PlannerInput>, userId: string | null = null): Promise<StoredPlan> {
     const plan = await this.findOne(id, userId);
+    if (changes.duration_days !== undefined) await this.assertPlanLength(changes.duration_days, userId);
     const result = this.runEngine({ ...plan.input, ...changes });
     const stored: StoredPlan = {
       ...result,

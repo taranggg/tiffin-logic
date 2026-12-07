@@ -6,6 +6,8 @@ import { APP_CONFIG, ConfigModule, type AppConfig } from './config/index.js';
 import {
   AiModule,
   AuthModule,
+  BillingModule,
+  GroceryModule,
   HealthModule,
   HouseholdsModule,
   IngredientsModule,
@@ -28,6 +30,8 @@ import {
       useFactory: (config: AppConfig) => [{ name: 'default', ttl: config.rateLimit.ttlMs, limit: config.rateLimit.limit }],
     }),
     AuthModule,
+    BillingModule,
+    GroceryModule,
     HealthModule,
     RecipesModule,
     IngredientsModule,

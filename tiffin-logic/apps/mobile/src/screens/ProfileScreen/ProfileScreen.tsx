@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { api, type Plan } from '../../api';
-import { useApp, useAuth, useBusy, useFeedback } from '../../providers';
+import { useApp, useAuth, useBusy, useFeedback, usePlus } from '../../providers';
 import { clearGuestPlans, detectArea, favouriteIds, locationAllowed, pendingGuestPlans } from '../../services';
 import { Above, Avatar, Banner, BowlPhoto, BrushShape, Sparkle, WavyRule, ErrorNote, IconButton, PrimaryButton, Screen, SecondaryButton, SectionHead, Sheet, Tap, TextLink, Toggle, TopBar } from '../../components';
 import { food, ArrowsClockwise, Bell, CaretRight, CookingPot, Crown, Heart, Jar, Leaf, MapPin, SignIn, SignOut, Translate, Trash, Users } from '../../constants';
@@ -11,6 +11,7 @@ import { colors, font, radius, space, type } from '../../theme';
 /** 08 · Profile & history — "Make next week easier." */
 export function ProfileScreen() {
   const { user, signOut } = useAuth();
+  const plus = usePlus();
   const { plan: currentPlan, setPlan, setDraft, draft, pantry, settings, setSettings, go, tab, reset } = useApp();
   const { notify } = useFeedback();
   const [plans, setPlans] = useState<Plan[] | null>(null);
@@ -216,7 +217,14 @@ export function ProfileScreen() {
 
       {claimed > 0 ? <Banner tone="success" message={`${claimed} plan${claimed > 1 ? 's' : ''} from before you signed in ${claimed > 1 ? 'are' : 'is'} now saved here.`} style={{ marginBottom: space.md }} onClose={() => setClaimed(0)} /> : null}
       {error ? <ErrorNote error={error} context="history" onRetry={() => void load()} /> : null}
-
+      {user && plans && plus.entitlements?.limits.saved_plans != null ? (
+        <Text style={styles.planCap}>
+          {plans.filter((p) => p.user_id === user.id).length} of {plus.entitlements.limits.saved_plans} saved weeks on the free plan.{' '}
+          <Text style={styles.planCapLink} onPress={() => go({ name: 'plus', feature: 'unlimited_history' })}>
+            Keep them all with Plus
+          </Text>
+        </Text>
+      ) : null}
 
       {!user || plans?.length === 0 ? (
         <View style={styles.empty}>
@@ -260,15 +268,19 @@ export function ProfileScreen() {
       })}
 
       {/* Plus */}
-      <Tap onPress={() => notify("Tiffin Logic Plus is coming soon. We'll let you know!", 'info')} style={styles.plus} scaleTo={0.98} accessibilityLabel="Tiffin Logic Plus, coming soon">
+      <Tap onPress={() => go({ name: 'plus' })} style={styles.plus} scaleTo={0.98} accessibilityLabel={plus.isPlus ? 'Tiffin Logic Plus, active' : 'Get Tiffin Logic Plus'} testID="profile-plus">
         <BrushShape color={colors.amberSoft} variant={2} />
         <Sparkle size={22} style={{ position: 'absolute', right: 6, top: -12 }} />
         <Above>
           <Crown size={40} color={colors.amber} weight="fill" />
         </Above>
         <View style={{ flex: 1 }}>
-          <Text style={styles.plusTitle}>Tiffin Logic Plus</Text>
-          <Text style={styles.plusSub}>More AI features, unlimited plans, fridge scan, and more.</Text>
+          <Text style={styles.plusTitle}>{plus.isPlus ? 'Plus is active' : 'Tiffin Logic Plus'}</Text>
+          <Text style={styles.plusSub}>
+            {plus.isPlus
+              ? 'Every feature is unlocked. Tap to manage.'
+              : 'More AI help, cook-what-you-have, monthly plans, family sharing and spoken replies.'}
+          </Text>
         </View>
         <Above>
           <CaretRight size={18} color={colors.ink} weight="bold" />
@@ -364,6 +376,8 @@ const styles = StyleSheet.create({
   repeatText: { fontFamily: font.bodySemi, fontSize: 13, color: colors.ink },
 
   plus: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: 22, paddingVertical: 20, marginTop: space.xl },
+  planCap: { ...type.caption, marginBottom: space.sm },
+  planCapLink: { fontFamily: font.bodyBold, color: colors.amberDark },
   plusTitle: { fontFamily: font.displayBold, fontSize: 17, color: colors.ink },
   plusSub: { ...type.caption, color: colors.inkSoft, marginTop: 1 },
 

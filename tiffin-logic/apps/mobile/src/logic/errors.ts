@@ -13,7 +13,7 @@ export interface Friendly {
   message: string;
   /** True when trying the same thing again could work. */
   retry: boolean;
-  kind: 'offline' | 'timeout' | 'auth' | 'limit' | 'input' | 'missing' | 'server';
+  kind: 'offline' | 'timeout' | 'auth' | 'limit' | 'input' | 'missing' | 'server' | 'plus';
 }
 
 /** Duck-typed so tests don't need the real ApiError class. */
@@ -53,6 +53,9 @@ export function friendly(error: unknown, context: ErrorContext = 'generic'): Fri
       return { kind: 'auth', title: 'Those details did not match', message: 'Check your email and password, then try again.', retry: false };
     }
     return { kind: 'auth', title: 'Please sign in again', message: 'Your session ended. Sign in and we will pick up where you left off.', retry: false };
+  }
+  if (status === 402) {
+    return { kind: 'plus', title: 'Part of Tiffin Logic Plus', message: raw || 'This needs Tiffin Logic Plus.', retry: false };
   }
   if (status === 403) {
     return { kind: 'auth', title: 'Not allowed', message: raw || 'Your account cannot do that.', retry: false };

@@ -1,8 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { api, type Plan, type PlanInput } from '../../api';
+import { api, type ExtraGroceryItem, type Plan, type PlanInput } from '../../api';
 import { useAuth } from '../AuthProvider';
 import { rememberGuestPlan, syncReminders, defaultSettings, keys, readJson, writeJson, type Settings } from '../../services';
-import { initialJourney, journeyReducer, type JourneyAction, type JourneyState, type Route, type TabName, mealKey, logCooked } from '../../logic';
+import { initialJourney, journeyReducer, type JourneyAction, type JourneyState, type Route, type TabName, mealKey, logCooked, mergeExtras, removeExtrasByName } from '../../logic';
 import { usePersisted } from '../../hooks';
 
 /**
@@ -34,6 +34,13 @@ interface AppState {
   /** Prices the user paid at their own market (ingredient id → ₹/kg); every new plan uses them. */
   prices: Record<string, number>;
   setPrices: (next: Record<string, number>) => void;
+
+  /** Items added to the shopping list by hand or by the assistant. Kept on this device. */
+  extras: ExtraGroceryItem[];
+  addExtras: (items: ExtraGroceryItem[]) => void;
+  /** Removes extras matching these names; returns how many went. */
+  removeExtras: (names: string[]) => number;
+  clearExtras: () => void;
 
   bought: Record<string, boolean>;
   toggleBought: (ingredientId: string) => void;
@@ -89,6 +96,7 @@ export function AppProvider({ children, startAt }: { children: React.ReactNode; 
   const [cooked, setCooked] = usePersisted<Record<string, boolean>>(plan ? keys.cooked(plan.id) : null, {});
   const [settings, setSettings] = usePersisted<Settings>(keys.settings, defaultSettings);
   const [cookLog, setCookLog] = usePersisted<string[]>(keys.cookLog, []);
+  const [extras, setExtras] = usePersisted<ExtraGroceryItem[]>(keys.groceryExtras, []);
   const [samplePlanId, setSamplePlanId] = usePersisted<string | null>(keys.samplePlan, null);
   const [sampleNext, setSampleNext] = useState(false);
 
@@ -176,6 +184,14 @@ export function AppProvider({ children, startAt }: { children: React.ReactNode; 
       setPantry,
       prices,
       setPrices,
+      extras,
+      addExtras: (items) => setExtras((x) => mergeExtras(x, items)),
+      removeExtras: (names) => {
+        const { kept, removed } = removeExtrasByName(extras, names);
+        if (removed.length > 0) setExtras(kept);
+        return removed.length;
+      },
+      clearExtras: () => setExtras([]),
       bought,
       setBought,
       toggleBought: (id) => setBought((b) => ({ ...b, [id]: !b[id] })),
@@ -199,7 +215,7 @@ export function AppProvider({ children, startAt }: { children: React.ReactNode; 
         setSampleNext(false);
       },
     }),
-    [journey, plan, setPlan, restoringPlan, draft, pantry, prices, setPrices, bought, setBought, cooked, setCooked, settings, setSettings, cookLog, setCookLog, samplePlanId, setSamplePlanId, sampleNext],
+    [journey, plan, setPlan, restoringPlan, draft, pantry, prices, setPrices, extras, setExtras, bought, setBought, cooked, setCooked, settings, setSettings, cookLog, setCookLog, samplePlanId, setSamplePlanId, sampleNext],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

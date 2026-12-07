@@ -123,7 +123,12 @@ export function groceryShareText(
   const lines = [`Tiffin Logic grocery list (${days} ${days === 1 ? 'day' : 'days'})`, ''];
   for (const sec of sections) {
     lines.push(`${sec.name.toUpperCase()} - ${fmtMoney(sec.subtotal)}`);
-    for (const item of sec.items) lines.push(`- ${item.name}, ${fmtWeight(item.qty_to_buy_g)}, ${fmtMoney(item.cost_inr)}`);
+    for (const item of sec.items) {
+      // Extras outside the price table have no weight or price to state.
+      const unpriced = (item as { unpriced?: boolean }).unpriced;
+      const parts = [item.name, item.qty_to_buy_g > 0 ? fmtWeight(item.qty_to_buy_g) : '', unpriced ? '' : fmtMoney(item.cost_inr)].filter(Boolean);
+      lines.push(`- ${parts.join(', ')}`);
+    }
     lines.push('');
   }
   lines.push(`Total (estimated): ${fmtMoney(groceryTotal(sections))}`);

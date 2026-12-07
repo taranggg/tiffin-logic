@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import type { SupabaseRestClient } from '../../common/supabase/index.js';
 import { SUPABASE_CLIENT } from '../../config/index.js';
+import { BillingModule } from '../billing/billing.module.js';
 import { HouseholdsController } from './households.controller.js';
 import { HouseholdsService } from './households.service.js';
 import {
@@ -10,6 +11,7 @@ import {
 } from './repositories/index.js';
 
 @Module({
+  imports: [BillingModule],
   controllers: [HouseholdsController],
   providers: [
     HouseholdsService,

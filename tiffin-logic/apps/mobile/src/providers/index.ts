@@ -4,3 +4,4 @@ export * from './AuthProvider';
 export * from './BusyProvider';
 export * from './CelebrateProvider';
 export * from './FeedbackProvider';
+export * from './PlusProvider';

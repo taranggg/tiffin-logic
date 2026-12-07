@@ -1,5 +1,6 @@
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import type { AuthUser } from '../auth/index.js';
+import { BillingService } from '../billing/index.js';
 import {
   HOUSEHOLDS_REPOSITORY,
   type Household,
@@ -14,7 +15,11 @@ export const MAX_HOUSEHOLD_SIZE = 8;
 export class HouseholdsService {
   private readonly logger = new Logger(HouseholdsService.name);
 
-  constructor(@Inject(HOUSEHOLDS_REPOSITORY) private readonly repo: HouseholdsRepository) {}
+  constructor(
+    @Inject(HOUSEHOLDS_REPOSITORY) private readonly repo: HouseholdsRepository,
+    /** Starting a household is Plus; joining one you were invited to is free. Optional for bare unit tests. */
+    @Optional() private readonly billing?: BillingService,
+  ) {}
 
   /**
    * Invitations are addressed to an email, and get accepted the first time that
@@ -68,6 +73,7 @@ export class HouseholdsService {
     const existing = await this.repo.findHouseholdForUser(user.id);
     if (existing) return this.view(existing, user);
 
+    await this.billing?.assert(user.id, 'household');
     const household = await this.repo.createHousehold(user.id);
     await this.repo.addMember(household.id, user.id, 'owner');
     this.logger.log(`household ${household.id} created by ${user.id}`);
@@ -94,6 +100,7 @@ export class HouseholdsService {
     const household = await this.repo.findHouseholdForUser(user.id);
     if (!household) throw new NotFoundException('Create a household first');
     if (household.owner_id !== user.id) throw new ForbiddenException('Only the owner can invite people');
+    await this.billing?.assert(user.id, 'household');
 
     const normalised = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalised)) {

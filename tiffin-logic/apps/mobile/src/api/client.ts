@@ -10,6 +10,8 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly details?: string[],
+    /** On a 402: which Plus feature the request needed. */
+    readonly feature?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -122,7 +124,12 @@ export async function request<T>(path: string, init: RequestOptions = {}): Promi
         : Array.isArray(body?.message)
           ? 'Please check the highlighted fields.'
           : `Request failed (${res.status})`;
-    throw new ApiError(message, res.status, Array.isArray(body?.message) ? body.message : undefined);
+    throw new ApiError(
+      message,
+      res.status,
+      Array.isArray(body?.message) ? body.message : undefined,
+      typeof body?.feature === 'string' ? body.feature : undefined,
+    );
   }
   return body as T;
 }

@@ -25,6 +25,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let message: string | string[] = 'Something went wrong on our side. Please try again.';
     let error = 'Internal Server Error';
+    // Extra machine-readable fields a few errors carry (e.g. which Plus feature is locked).
+    let extra: Record<string, unknown> = {};
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -33,9 +35,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       if (typeof body === 'string') {
         message = body;
       } else if (body && typeof body === 'object') {
-        const b = body as { message?: string | string[]; error?: string };
+        const b = body as { message?: string | string[]; error?: string; feature?: unknown };
         message = b.message ?? exception.message;
         error = b.error ?? exception.name;
+        if (typeof b.feature === 'string') extra = { feature: b.feature };
       }
     }
 
@@ -49,6 +52,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       statusCode: status,
       error,
       message,
+      ...extra,
       path: req.originalUrl ?? req.url,
       timestamp: new Date().toISOString(),
       requestId,

@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
+import { api } from '../../api';
 import { useApp, useFeedback, useCelebrate } from '../../providers';
 import { Banner, BrushLabel, ReceiptEdge, Sparkle, Empty, IconButton, IngredientArt, Sprig, MascotSays, Tap, PrimaryButton, ProgressBar, Screen, SecondaryButton, TextLink, TickBox, Title, TopBar } from '../../components';
 import { gramsWeight, rupees } from '../../utils';
-import { Export, Eye, EyeSlash, ShoppingCart, WhatsappLogo } from '../../constants';
-import { shopSections, groceryShareText, groceryTotal, grocerySections } from '../../logic';
-import { colors, font, radius, shadow, space, type } from '../../theme';
+import { Export, Eye, EyeSlash, Microphone, Plus, ShoppingCart, WhatsappLogo, X } from '../../constants';
+import { EXTRAS_SECTION, extrasSection, shopSections, groceryShareText, groceryTotal, grocerySections, type ListItem } from '../../logic';
+import { useVoice, voiceLang } from '../../hooks';
+import { WEB_INPUT_RESET, colors, font, radius, shadow, space, type } from '../../theme';
 
 /** Which portrait stands for a shop section. */
 const SECTION_ART: Record<string, string> = {
@@ -22,16 +24,44 @@ const SECTION_ART: Record<string, string> = {
   'Spices & Masalas': 'masala',
   'Oils & Fats': 'oil',
 };
+SECTION_ART[EXTRAS_SECTION] = 'atta';
 
 /** 05 · Grocery list — "One list. One shopping trip." */
 export function GroceryScreen() {
-  const { plan, bought, toggleBought, setBought, go, tab } = useApp();
+  const { plan, bought, toggleBought, setBought, go, tab, extras, addExtras, removeExtras, prices, settings } = useApp();
   const { notify } = useFeedback();
   const [hideBought, setHideBought] = useState(false);
   const [sharing, setSharing] = useState(false);
 
   const [groupBy, setGroupBy] = useState<'aisle' | 'shop'>('aisle');
-  const sections = useMemo(() => (plan ? (groupBy === 'shop' ? shopSections(plan.grocery_list) : grocerySections(plan.grocery_list)) : []), [plan, groupBy]);
+  const sections = useMemo(() => {
+    const base = plan ? (groupBy === 'shop' ? shopSections(plan.grocery_list) : grocerySections(plan.grocery_list)) : [];
+    const own = extrasSection(extras);
+    return own ? [...base, own] : base;
+  }, [plan, groupBy, extras]);
+
+  // Add an item by typing or by voice: "2 kg sugar, dish soap". The engine prices it.
+  const [adding, setAdding] = useState('');
+  const [addBusy, setAddBusy] = useState(false);
+  const addItems = async (text: string) => {
+    const clean = text.trim();
+    if (!clean || addBusy) return;
+    setAddBusy(true);
+    try {
+      const { items: added } = await api.groceryQuote(clean, prices);
+      if (added.length === 0) notify('Could not tell what to add. Try "2 kg sugar".', 'info');
+      else {
+        addExtras(added);
+        setAdding('');
+        notify(`Added ${added.map((a) => a.name).join(', ')}`, 'success');
+      }
+    } catch {
+      notify('Could not add that just now. Try again.', 'error');
+    } finally {
+      setAddBusy(false);
+    }
+  };
+  const voice = useVoice((text) => void addItems(text), voiceLang(settings.lang));
   const celebrate = useCelebrate();
   const items = sections.flatMap((s) => s.items);
   const total = groceryTotal(sections);
@@ -48,7 +78,7 @@ export function GroceryScreen() {
     wasDone.current = allDone;
   }, [allDone, notify, celebrate]);
 
-  if (!plan) {
+  if (!plan && extras.length === 0) {
     return (
       <Screen testID="screen-grocery">
         <TopBar />
@@ -56,9 +86,10 @@ export function GroceryScreen() {
         <Empty
           art={<IngredientArt id="tomato" size={80} />}
           title="Your list appears here"
-          body="Make a plan first. We turn every meal into one shopping list, sorted by aisle."
+          body="Make a plan first. We turn every meal into one shopping list, sorted by aisle. You can also add items yourself."
           action={<PrimaryButton title="Make my plan" onPress={() => go({ name: 'planner' })} />}
         />
+        <AddRow value={adding} onChange={setAdding} onAdd={() => void addItems(adding)} busy={addBusy} voice={voice} />
       </Screen>
     );
   }
@@ -66,7 +97,7 @@ export function GroceryScreen() {
   const share = async () => {
     if (sharing) return;
     setSharing(true);
-    const text = groceryShareText(sections, plan.input.duration_days, gramsWeight, rupees);
+    const text = groceryShareText(sections, plan?.input.duration_days ?? 1, gramsWeight, rupees);
     try {
       if (Platform.OS === 'web') {
         const nav = navigator as Navigator & { share?: (d: { text: string }) => Promise<void> };
@@ -91,7 +122,7 @@ export function GroceryScreen() {
 
   /** Straight into WhatsApp with the list typed out: the way lists get sent to family. */
   const whatsapp = () => {
-    const text = groceryShareText(sections, plan.input.duration_days, gramsWeight, rupees);
+    const text = groceryShareText(sections, plan?.input.duration_days ?? 1, gramsWeight, rupees);
     const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
     Linking.openURL(url).catch(() => notify('Could not open WhatsApp. Try Share list instead.', 'warning'));
   };
@@ -137,7 +168,10 @@ export function GroceryScreen() {
           </View>
         }
       />
-      <Title sub={`Everything you need for this ${plan.input.duration_days === 7 ? "week's" : `${plan.input.duration_days}-day`} plan.`} style={{ paddingLeft: 28 }}>
+      <Title
+        sub={plan ? `Everything you need for this ${plan.input.duration_days === 7 ? "week's" : `${plan.input.duration_days}-day`} plan.` : 'Items you added yourself.'}
+        style={{ paddingLeft: 28 }}
+      >
         Grocery List
       </Title>
 
@@ -155,6 +189,8 @@ export function GroceryScreen() {
           </Tap>
         ))}
       </View>
+
+      <AddRow value={adding} onChange={setAdding} onAdd={() => void addItems(adding)} busy={addBusy} voice={voice} />
 
       <View style={styles.progress}>
         <View style={styles.progressHead}>
@@ -192,9 +228,10 @@ export function GroceryScreen() {
                 <View style={{ flex: 1 }}>
                   <View style={styles.sectionHead}>
                     <Text style={styles.sectionName}>{section.name}</Text>
-                    <Text style={styles.sectionTotal}>{rupees(section.subtotal)}</Text>
+                    <Text style={styles.sectionTotal}>{section.subtotal > 0 ? rupees(section.subtotal) : ''}</Text>
                   </View>
-                  {shown.map((item) => {
+                  {shown.map((raw) => {
+                    const item = raw as ListItem;
                     const done = !!bought[item.ingredient_id];
                     return (
                       <Pressable
@@ -203,19 +240,24 @@ export function GroceryScreen() {
                         style={styles.itemRow}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: done }}
-                        accessibilityLabel={`${item.name}, ${gramsWeight(item.qty_to_buy_g)}, ${rupees(item.cost_inr)}${item.own_price ? ', at your price' : ''}`}
+                        accessibilityLabel={`${item.name}${item.qty_to_buy_g > 0 ? `, ${gramsWeight(item.qty_to_buy_g)}` : ''}${item.unpriced ? '' : `, ${rupees(item.cost_inr)}`}${item.own_price ? ', at your price' : ''}`}
                         testID={`item-${item.ingredient_id}`}
                       >
                         <TickBox checked={done} onPress={() => toggleBought(item.ingredient_id)} label={`Bought ${item.name}`} size={18} />
                         <Text style={[styles.itemName, done && styles.itemDone]} numberOfLines={1}>
-                          {item.name} <Text style={styles.itemQty}>— {gramsWeight(item.qty_to_buy_g)}</Text>
+                          {item.name} {item.qty_to_buy_g > 0 ? <Text style={styles.itemQty}>— {gramsWeight(item.qty_to_buy_g)}</Text> : null}
                         </Text>
                         {item.own_price ? (
                           <View style={styles.ownTag}>
                             <Text style={styles.ownTagText}>your price</Text>
                           </View>
                         ) : null}
-                        <Text style={[styles.itemCost, done && styles.costDone]}>{rupees(item.cost_inr)}</Text>
+                        <Text style={[styles.itemCost, done && styles.costDone]}>{item.unpriced ? '' : rupees(item.cost_inr)}</Text>
+                        {item.extra ? (
+                          <IconButton onPress={() => removeExtras([item.name])} label={`Remove ${item.name}`} size={30} testID={`remove-${item.ingredient_id}`}>
+                            <X size={14} color={colors.inkFaint} weight="bold" />
+                          </IconButton>
+                        ) : null}
                       </Pressable>
                     );
                   })}
@@ -242,14 +284,59 @@ export function GroceryScreen() {
         </View>
       </View>
 
-      {plan.budget.leftover_staples_inr > 0 ? (
+      {plan && plan.budget.leftover_staples_inr > 0 ? (
         <Text style={styles.staples}>{rupees(plan.budget.leftover_staples_inr)} of this shop stays in your cupboard as staples for next week.</Text>
       ) : null}
     </Screen>
   );
 }
 
+/** "Add an item" — typed, or said out loud. */
+function AddRow({
+  value,
+  onChange,
+  onAdd,
+  busy,
+  voice,
+}: {
+  value: string;
+  onChange: (t: string) => void;
+  onAdd: () => void;
+  busy: boolean;
+  voice: { supported: boolean; listening: boolean; partial: string; start: () => void; stop: () => void };
+}) {
+  return (
+    <View style={styles.addRow}>
+      <TextInput
+        value={voice.listening && voice.partial ? voice.partial : value}
+        onChangeText={onChange}
+        onSubmitEditing={onAdd}
+        placeholder={voice.listening ? 'Listening… say what to add' : 'Add an item, e.g. 2 kg sugar'}
+        placeholderTextColor={colors.inkFaint}
+        accessibilityLabel="Add an item to the list"
+        returnKeyType="done"
+        editable={!busy}
+        maxLength={300}
+        style={styles.addInput}
+        testID="grocery-add-input"
+      />
+      {voice.supported ? (
+        <Tap onPress={voice.listening ? voice.stop : voice.start} accessibilityLabel={voice.listening ? 'Stop listening' : 'Add by voice'} scaleTo={0.85} style={[styles.addIcon, voice.listening && { backgroundColor: colors.redSoft }]} testID="grocery-add-mic">
+          <Microphone size={18} color={voice.listening ? colors.red : colors.ink} weight={voice.listening ? 'fill' : 'bold'} />
+        </Tap>
+      ) : null}
+      <Tap onPress={onAdd} disabled={busy || !value.trim()} accessibilityLabel="Add to list" scaleTo={0.85} style={[styles.addBtn, (busy || !value.trim()) && { opacity: 0.4 }]} testID="grocery-add">
+        <Plus size={18} color={colors.white} weight="bold" />
+      </Tap>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  addRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.surface, borderRadius: radius.pill, borderWidth: 1.5, borderColor: colors.line, paddingLeft: space.lg, paddingRight: 5, minHeight: 48, marginBottom: space.md },
+  addInput: { flex: 1, minWidth: 0, fontFamily: font.body, fontSize: 15, color: colors.ink, paddingVertical: 10, ...WEB_INPUT_RESET },
+  addIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  addBtn: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.teal, alignItems: 'center', justifyContent: 'center' },
   sprig: { position: 'absolute', left: -14, top: 52, zIndex: 0 },
   progress: { marginBottom: space.md, gap: 6 },
   progressHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

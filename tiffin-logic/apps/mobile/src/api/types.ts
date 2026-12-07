@@ -136,13 +136,67 @@ export interface HouseholdView {
   is_owner: boolean;
 }
 
+// ---- Tiffin Logic Plus ----
+export type PlusFeature = 'ai_more' | 'fridge_replan' | 'long_plans' | 'unlimited_history' | 'household' | 'voice_replies';
+export type BillingPeriod = 'monthly' | 'yearly';
+
+export interface Entitlements {
+  tier: 'free' | 'plus';
+  status: string;
+  renews_at: string | null;
+  store: string | null;
+  features: Record<PlusFeature, boolean>;
+  limits: { ai_daily: number; saved_plans: number | null; max_days: number };
+  test_payments: boolean;
+}
+
+export interface BillingCatalog {
+  prices: Record<BillingPeriod, { price_inr: number; label: string; days: number }>;
+  features: Array<{ id: PlusFeature; title: string; body: string }>;
+  test_payments: boolean;
+}
+
+// ---- Shopping-list extras (kept on the device, priced by the engine) ----
+export interface ExtraGroceryItem {
+  id: string;
+  ingredient_id: string | null;
+  name: string;
+  shop_section: string;
+  qty_to_buy_g: number;
+  packs: number;
+  pack_size_g: number;
+  /** Null for items outside the price table: never guessed. */
+  cost_inr: number | null;
+}
+
+// ---- Assistant ----
+export type NavTarget = 'week' | 'grocery' | 'pantry' | 'profile' | 'household' | 'favourites' | 'planner' | 'plus' | 'recipe' | 'cook';
+
+/** Things the assistant asks the app to do on this device. */
+export type ClientAction =
+  | { type: 'grocery_add'; items: ExtraGroceryItem[] }
+  | { type: 'grocery_remove'; names: string[] }
+  | { type: 'grocery_clear_extras' }
+  | { type: 'grocery_mark'; ingredient_ids: string[] | 'all'; bought: boolean }
+  | { type: 'mark_cooked'; day: number; slot: Slot; cooked: boolean }
+  | { type: 'favourite'; recipe_id: string; on: boolean }
+  | { type: 'navigate'; to: NavTarget; recipe_id?: string; day?: number; slot?: Slot }
+  | { type: 'settings'; reminders?: boolean; lang?: 'en' | 'hi' }
+  | { type: 'share_grocery'; via: 'whatsapp' | 'share' };
+
 export interface AiTurn {
   reply: string;
   source: 'model' | 'rules';
   provider: string;
   applied: string[];
   rejected: string[];
-  plan: Plan;
+  /** Null when there is still no plan after the turn. */
+  plan: Plan | null;
+  client_actions?: ClientAction[];
+  /** The pantry after this turn, when it changed. */
+  pantry?: PantryRow[];
+  /** Part of the request needs Plus. */
+  plus_required?: PlusFeature;
 }
 
 export interface AiMessage {

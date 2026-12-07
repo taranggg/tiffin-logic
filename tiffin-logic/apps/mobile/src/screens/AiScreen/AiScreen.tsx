@@ -1,13 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { api, type AiTurn } from '../../api';
-import { useApp, useAuth, useBusy, useFeedback } from '../../providers';
-import { Above, Avatar, BotAvatar, BrushShape, Sparkle, Empty, ErrorNote, Pan, Tomato, PrimaryButton, Tap, TextLink, Mascot, useTabBarSpace } from '../../components';
+import { api, type AiTurn, type PlusFeature } from '../../api';
+import { useApp, useAuth, useBusy, useFeedback, usePlus } from '../../providers';
+import { Above, Avatar, BotAvatar, BrushShape, Sparkle, ErrorNote, Pan, Tomato, PrimaryButton, Tap, TextLink, Mascot, useTabBarSpace } from '../../components';
 import { WEB_INPUT_RESET, colors, font, radius, space, type } from '../../theme';
 import { displayName, rupees } from '../../utils';
-import { ArrowRight, Barbell, Basket, ChatCircleDots, Check, Coins, Leaf, Lightning, Lock, Microphone, PaperPlaneTilt, X } from '../../constants';
-import { LIMITS, validateChat } from '../../logic';
-import { useReducedMotion, useVoice } from '../../hooks';
+import { ArrowRight, Barbell, Basket, ChatCircleDots, Check, Coins, Crown, Jar, Leaf, Lightning, Lock, Microphone, PaperPlaneTilt, ShoppingCart, SpeakerHigh, SpeakerSlash, X } from '../../constants';
+import { LIMITS, isTab, lockedFeature, todayInPlan, validateChat } from '../../logic';
+import { useReducedMotion, useSpeak, useVoice, voiceLang } from '../../hooks';
+import { useClientActions } from './useClientActions';
 
 const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
 
@@ -20,15 +21,38 @@ interface Turn {
   rejected?: string[];
   costBefore?: number;
   costAfter?: number;
+  /** Part of the request needed Plus: show the upgrade card. */
+  plus?: PlusFeature;
 }
 
+const PLUS_NUDGE: Record<PlusFeature, string> = {
+  ai_more: 'Plus gives you ten times the daily requests.',
+  fridge_replan: 'With Plus I re-plan this week around what you have.',
+  long_plans: 'Plus plans 14 or 30 days at once.',
+  unlimited_history: 'Plus keeps every week you plan.',
+  household: 'Plus shares one plan with your family.',
+  voice_replies: 'With Plus I read my replies out loud.',
+};
+
+type Suggestion = { label: string; message: string; fridge?: boolean; Icon: typeof Coins };
+
 /** Requests that cover what people actually ask, in their own words. */
-const SUGGESTIONS: Array<{ label: string; message: string; fridge?: boolean; Icon: typeof Coins }> = [
+const PLAN_SUGGESTIONS: Suggestion[] = [
   { label: 'Make it cheaper', message: 'make it cheaper', Icon: Coins },
   { label: 'More protein', message: 'I want more protein', Icon: Barbell },
   { label: 'Less cooking', message: 'quick 20 minute meals please, less cooking', Icon: Lightning },
   { label: 'No onion or garlic', message: 'no onion or garlic this week', Icon: Leaf },
+  { label: "What's for dinner?", message: "what's for dinner today?", Icon: ChatCircleDots },
+  { label: 'Add to shopping list', message: 'add 1 kg sugar to my shopping list', Icon: ShoppingCart },
   { label: 'Use what I have', message: 'paneer, rice, dal', fridge: true, Icon: Basket },
+];
+
+/** With no plan yet: start one, or use the rest of the app by chat. */
+const START_SUGGESTIONS: Suggestion[] = [
+  { label: 'Plan my week', message: 'make me a veg plan for ₹1000 a week', Icon: Coins },
+  { label: 'Add to pantry', message: 'add 2 kg rice and 1 kg atta to my pantry', Icon: Jar },
+  { label: 'Add to shopping list', message: 'add 1 kg sugar to my shopping list', Icon: ShoppingCart },
+  { label: 'What can you do?', message: 'what can you do?', Icon: ChatCircleDots },
 ];
 
 const clock = (d: Date) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
@@ -39,8 +63,10 @@ const clock = (d: Date) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minu
  * assistant never supplies a number.
  */
 export function AiScreen() {
-  const { plan, setPlan, go } = useApp();
+  const { plan, setPlan, go, tab, setPantry, prices, settings } = useApp();
   const { user } = useAuth();
+  const plus = usePlus();
+  const runActions = useClientActions();
   const tabSpace = useTabBarSpace();
   // Signed out: the chat sits behind a dark scrim with the sign-in card on top. "Maybe later" lets you look around.
   const [gateDismissed, setGateDismissed] = useState(false);
@@ -53,11 +79,27 @@ export function AiScreen() {
   const [error, setError] = useState<{ e: unknown; text: string; fridge: boolean } | null>(null);
   const [inputError, setInputError] = useState<string | undefined>();
   const [usage, setUsage] = useState<{ used_today: number; limit: number } | null>(null);
+  // Spoken replies are a Plus feature; on by default once it is unlocked.
+  const [speakOn, setSpeakOn] = useState(true);
+  const speaker = useSpeak(settings.lang ?? 'en');
+  const canSpeak = plus.has('voice_replies') && speakOn;
   const [historyLoading, setHistoryLoading] = useState(false);
   useBusy(historyLoading, 'Loading your conversation…');
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const openedAt = useRef(new Date()).current;
-  const voice = useVoice((text) => setMessage((m) => (m ? `${m} ${text}` : text)));
+  // Say it and it is sent: no typing, no extra tap.
+  const voice = useVoice((text) => void send(text, false, true), voiceLang(settings.lang));
+  useEffect(() => {
+    if (!voice.error) return;
+    notify(
+      voice.error === 'permission'
+        ? 'Allow the microphone for Tiffin Logic to talk to Tiffin Buddy.'
+        : voice.error === 'no-speech'
+          ? 'I did not hear anything. Tap the mic and try again.'
+          : 'Voice did not work just now. You can type instead.',
+      'info',
+    );
+  }, [voice.error, notify]);
 
   // Pick the conversation back up where it was left.
   useEffect(() => {
@@ -82,31 +124,21 @@ export function AiScreen() {
 
   const scrollDown = (animated = true) => requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated }));
 
-  if (!plan) {
-    return (
-      <View style={styles.root} testID="screen-chat">
-        <Empty
-          art={<Pan size={110} />}
-          title="Chat needs a plan"
-          body="Once you have a week, ask for changes in your own words: cheaper, more protein, less cooking."
-          action={<PrimaryButton title="Make my plan" onPress={() => go({ name: 'planner' })} />}
-          style={{ flex: 1, justifyContent: 'center' }}
-        />
-      </View>
-    );
-  }
-
   const limitReached = !!usage && usage.used_today >= usage.limit;
 
-  const send = async (text: string, fridge = false) => {
+  const send = async (text: string, fridge = false, _spoken = false) => {
     if (busy || !user) return;
+    if (fridge && !plus.has('fridge_replan')) {
+      go({ name: 'plus', feature: 'fridge_replan' });
+      return;
+    }
     const problem = validateChat(text);
     if (problem) {
       setInputError(problem);
       return;
     }
     if (limitReached) {
-      notify("You've used today's changes. They reset tomorrow.", 'warning');
+      notify(plus.isPlus ? "You've used today's requests. They reset tomorrow." : "You've used today's free requests. Plus gives you ten times as many.", 'warning');
       return;
     }
     const clean = text.trim();
@@ -114,24 +146,46 @@ export function AiScreen() {
     setError(null);
     setInputError(undefined);
     setMessage('');
-    const costBefore = Math.round(plan.budget.total_eaten_cost_inr);
+    const costBefore = plan ? Math.round(plan.budget.total_eaten_cost_inr) : undefined;
     setTurns((t) => [...t, { id: `u-${Date.now()}`, who: 'you', text: clean, at: new Date() }]);
     scrollDown();
     try {
-      const turn: AiTurn = fridge ? await api.aiFridge(plan.id, clean) : await api.aiChat(plan.id, clean);
-      const costAfter = Math.round(turn.plan.budget.total_eaten_cost_inr);
+      const today = plan ? todayInPlan(plan, new Date()) : null;
+      const context = { ...(today?.phase === 'during' ? { today_day: today.day } : {}), ...(Object.keys(prices).length ? { prices } : {}) };
+      const turn: AiTurn =
+        fridge && plan ? await api.aiFridge(plan.id, clean) : await api.aiChat(plan?.id ?? null, clean, context);
+      const planChanged = !!turn.plan && (turn.plan.id !== plan?.id || JSON.stringify(turn.plan.input) !== JSON.stringify(plan?.input) || JSON.stringify(turn.plan.meals) !== JSON.stringify(plan?.meals));
+      const costAfter = turn.plan && turn.plan.id === plan?.id ? Math.round(turn.plan.budget.total_eaten_cost_inr) : undefined;
       setTurns((t) => [
         ...t,
-        { id: `a-${Date.now()}`, who: 'ai', text: turn.reply, at: new Date(), applied: turn.applied, rejected: turn.rejected, costBefore, costAfter },
+        { id: `a-${Date.now()}`, who: 'ai', text: turn.reply, at: new Date(), applied: turn.applied, rejected: turn.rejected, costBefore, costAfter, plus: turn.plus_required },
       ]);
-      setPlan(turn.plan);
-      if (turn.applied.length > 0) notify(costAfter < costBefore ? `Plan updated. You save ${rupees(costBefore - costAfter)}` : 'Plan updated', 'success');
+      if (turn.plan && planChanged) setPlan(turn.plan);
+      if (turn.pantry) setPantry(Object.fromEntries(turn.pantry.map((r) => [r.ingredient_id, r.qty_g])));
+      if (planChanged && typeof costAfter === 'number' && typeof costBefore === 'number') {
+        notify(costAfter < costBefore ? `Plan updated. You save ${rupees(costBefore - costAfter)}` : 'Plan updated', 'success');
+      }
+      if (canSpeak) speaker.speak(turn.reply);
+      const next = await runActions(turn.client_actions ?? [], turn.plan ?? plan);
+      if (next) {
+        // Let the reply be read before the screen changes.
+        setTimeout(() => (isTab(next.name) ? tab(next.name) : go(next)), 900);
+      }
       void api.aiUsage().then(setUsage).catch(() => undefined);
     } catch (e) {
-      // Keep their words so "Try again" is one tap, not retyping.
-      setTurns((t) => t.slice(0, -1));
-      setError({ e, text: clean, fridge });
-      setMessage(clean);
+      const feature = lockedFeature(e);
+      if (feature) {
+        // Locked, not broken: answer in the thread and offer Plus.
+        setTurns((t) => [
+          ...t,
+          { id: `a-${Date.now()}`, who: 'ai', text: e instanceof Error ? e.message : 'That is part of Plus.', at: new Date(), plus: feature },
+        ]);
+      } else {
+        // Keep their words so "Try again" is one tap, not retyping.
+        setTurns((t) => t.slice(0, -1));
+        setError({ e, text: clean, fridge });
+        setMessage(clean);
+      }
     } finally {
       setBusy(false);
       scrollDown();
@@ -141,6 +195,7 @@ export function AiScreen() {
   const me = displayName(user?.email);
   const remaining = LIMITS.chatMax - message.length;
   const canSend = !!user && !busy && !!message.trim() && remaining >= 0;
+  const suggestions = plan ? PLAN_SUGGESTIONS : START_SUGGESTIONS;
 
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined} testID="screen-chat">
@@ -155,8 +210,24 @@ export function AiScreen() {
             <Text style={styles.headTitle} accessibilityRole="header">
               Plan Chat
             </Text>
-            <Text style={styles.headSub}>Change, tweak or ask anything about your plan.</Text>
+            <Text style={styles.headSub}>Plan, shop, stock the pantry or ask anything. Type or just say it.</Text>
           </View>
+          {user ? (
+            <Tap
+              onPress={() => {
+                if (!plus.has('voice_replies')) return go({ name: 'plus', feature: 'voice_replies' });
+                if (speakOn) speaker.stop();
+                setSpeakOn((v) => !v);
+              }}
+              accessibilityLabel={canSpeak ? 'Turn spoken replies off' : 'Turn spoken replies on'}
+              scaleTo={0.85}
+              style={styles.speak}
+              testID="chat-speak"
+            >
+              {canSpeak ? <SpeakerHigh size={20} color={colors.tealDark} weight="fill" /> : <SpeakerSlash size={20} color={colors.inkFaint} weight="bold" />}
+              {!plus.has('voice_replies') ? <Lock size={10} color={colors.amberDark} weight="bold" style={styles.speakLock} /> : null}
+            </Tap>
+          ) : null}
           <View style={{ marginTop: -10 }}>
             <Sparkle size={18} flip style={{ position: 'absolute', left: -14, top: 0 }} />
             <Pan size={70} />
@@ -171,10 +242,16 @@ export function AiScreen() {
           importantForAccessibility={user ? 'auto' : 'no-hide-descendants'}
           contentContainerStyle={styles.thread} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           {/* Opening message — what the plan costs right now */}
-          <AiBubble at={openedAt}>
-            This plan is <Text style={styles.bold}>{rupees(plan.budget.total_eaten_cost_inr)}</Text> for {plan.meals.length} meals
-            {plan.budget.fits_budget ? `, with ${rupees(plan.budget.money_left_inr)} to spare.` : `, ${rupees(Math.abs(plan.budget.gap_inr))} over budget.`} Tell me what to change and I will re-plan it for you.
-          </AiBubble>
+          {plan ? (
+            <AiBubble at={openedAt}>
+              This plan is <Text style={styles.bold}>{rupees(plan.budget.total_eaten_cost_inr)}</Text> for {plan.meals.length} meals
+              {plan.budget.fits_budget ? `, with ${rupees(plan.budget.money_left_inr)} to spare.` : `, ${rupees(Math.abs(plan.budget.gap_inr))} over budget.`} Tell me what to change, or ask me to add to your pantry or shopping list.
+            </AiBubble>
+          ) : (
+            <AiBubble at={openedAt}>
+              Hi, I am Tiffin Buddy. Tell me your budget and diet and I will plan your week. I can also fill your pantry and shopping list, tick off what you bought and open any screen. Type it or tap the mic and just say it.
+            </AiBubble>
+          )}
 
 
 
@@ -209,6 +286,13 @@ export function AiScreen() {
                     <Text style={styles.rejected}>Could not do: {turn.rejected[0]}</Text>
                   </View>
                 ) : null}
+                {turn.plus ? (
+                  <Tap onPress={() => go({ name: 'plus', feature: turn.plus })} style={styles.plusCard} scaleTo={0.98} accessibilityLabel="See Tiffin Logic Plus" testID="chat-plus">
+                    <Crown size={22} color={colors.amber} weight="fill" />
+                    <Text style={styles.plusText}>{PLUS_NUDGE[turn.plus]}</Text>
+                    <Text style={styles.plusCta}>See Plus</Text>
+                  </Tap>
+                ) : null}
               </View>
             ),
           )}
@@ -219,7 +303,7 @@ export function AiScreen() {
           {/* Suggestions */}
           <Text style={styles.tryLabel}>{turns.length > 0 ? 'Try something else?' : 'Try one of these'}</Text>
           <View style={styles.chips}>
-            {SUGGESTIONS.map(({ label, message: m, fridge, Icon }) => (
+            {suggestions.map(({ label, message: m, fridge, Icon }) => (
               <Tap
                 key={label}
                 onPress={() => void send(m, fridge)}
@@ -230,14 +314,16 @@ export function AiScreen() {
               >
                 <Icon size={15} color={colors.amberDark} weight="fill" />
                 <Text style={styles.chipText}>{label}</Text>
+                {fridge && !plus.has('fridge_replan') ? <Lock size={12} color={colors.amberDark} weight="bold" /> : null}
               </Tap>
             ))}
           </View>
           {usage ? (
             <Text style={[styles.usage, limitReached && { color: colors.redDark }]}>
-              {limitReached ? 'No changes left today. They reset tomorrow.' : `${usage.used_today} of ${usage.limit} changes used today`}
+              {limitReached ? 'No requests left today. They reset tomorrow.' : `${usage.used_today} of ${usage.limit} requests used today${plus.isPlus ? ' · Plus' : ''}`}
             </Text>
           ) : null}
+          {limitReached && !plus.isPlus ? <TextLink title="Get more with Plus" onPress={() => go({ name: 'plus', feature: 'ai_more' })} /> : null}
         </ScrollView>
 
         {/* Composer — or, signed out, the one thing you can do here. */}
@@ -260,13 +346,13 @@ export function AiScreen() {
           <View style={{ flex: 1 }}>
             <View style={[styles.composer, !!inputError && { borderColor: colors.red }]}>
               <TextInput
-                value={message}
+                value={voice.listening && voice.partial ? voice.partial : message}
                 onChangeText={(t) => {
                   setMessage(t);
                   if (inputError) setInputError(undefined);
                 }}
                 accessibilityLabel="Message"
-                placeholder={voice.listening ? 'Listening…' : user ? 'Ask anything…' : 'Sign in to chat'}
+                placeholder={voice.listening ? 'Listening… speak now' : user ? 'Ask or tell me anything…' : 'Sign in to chat'}
                 placeholderTextColor={colors.inkFaint}
                 editable={!!user && !busy}
                 onSubmitEditing={() => void send(message)}
@@ -279,6 +365,7 @@ export function AiScreen() {
                 <Tap
                   onPress={voice.listening ? voice.stop : voice.start}
                   accessibilityLabel={voice.listening ? 'Stop listening' : 'Speak your message'}
+                  testID="chat-mic"
                   scaleTo={0.85}
                   style={[styles.mic, voice.listening && { backgroundColor: colors.redSoft }]}
                 >
@@ -481,6 +568,11 @@ const styles = StyleSheet.create({
   },
   chipText: { fontFamily: font.bodySemi, fontSize: 13.5, color: colors.ink },
   usage: { ...type.caption },
+  speak: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.line, marginTop: 6 },
+  speakLock: { position: 'absolute', right: 4, bottom: 4 },
+  plusCard: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginLeft: 42, backgroundColor: colors.amberMist, borderRadius: radius.md, paddingHorizontal: space.md, paddingVertical: 10, borderWidth: 1.5, borderColor: colors.amberSoft },
+  plusText: { flex: 1, fontFamily: font.bodyMedium, fontSize: 13.5, color: colors.ink },
+  plusCta: { fontFamily: font.bodyBold, fontSize: 13.5, color: colors.amberDark },
 
   composerWrap: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingLeft: 56, paddingRight: space.gutter, paddingTop: space.sm, paddingBottom: space.md, borderTopWidth: 1, borderTopColor: colors.lineSoft },
   tomato: { position: 'absolute', left: 8, top: 10 },

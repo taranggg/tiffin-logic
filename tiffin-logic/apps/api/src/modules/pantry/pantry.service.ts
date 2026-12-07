@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { INGREDIENT_MAP } from '@tiffin-logic/planner-engine';
 import type { ReplacePantryDto } from './dto/pantry.dto.js';
-import { matchPantry } from './pantry-matcher.js';
+import { matchPantryWithQuantities } from './pantry-matcher.js';
 import { PANTRY_REPOSITORY, type PantryItem, type PantryRepository } from './repositories/pantry.repository.js';
 
 /** What the app renders: the raw grams plus the names it needs to label a row. */
@@ -48,6 +48,30 @@ export class PantryService {
     return this.list(userId);
   }
 
+  /** Add stock on top of what is there ("I bought 2 kg rice" adds, it does not overwrite). */
+  async addItems(userId: string, grams: Record<string, number>): Promise<PantryRow[]> {
+    const current = await this.list(userId);
+    const next = new Map(current.map((row) => [row.ingredient_id, row.qty_g]));
+    for (const [id, g] of Object.entries(grams)) {
+      if (!INGREDIENT_MAP[id] || !(g > 0)) continue;
+      next.set(id, Math.min(20_000, (next.get(id) ?? 0) + Math.round(g)));
+    }
+    return this.replace(userId, { items: [...next].map(([ingredient_id, qty_g]) => ({ ingredient_id, qty_g })) });
+  }
+
+  /** Take items out entirely. Unknown or absent ids are ignored. */
+  async removeItems(userId: string, ingredientIds: string[]): Promise<PantryRow[]> {
+    const drop = new Set(ingredientIds);
+    const current = await this.list(userId);
+    return this.replace(userId, {
+      items: current.filter((row) => !drop.has(row.ingredient_id)).map((row) => ({ ingredient_id: row.ingredient_id, qty_g: row.qty_g })),
+    });
+  }
+
+  async clear(userId: string): Promise<PantryRow[]> {
+    return this.replace(userId, { items: [] });
+  }
+
   async remove(userId: string, ingredientId: string): Promise<void> {
     if (!INGREDIENT_MAP[ingredientId]) throw new BadRequestException(`Unknown ingredient: ${ingredientId}`);
     const removed = await this.repo.remove(userId, ingredientId);
@@ -61,7 +85,7 @@ export class PantryService {
    */
   parse(text: string): { matched: Array<{ ingredient_id: string; name: string; qty_g: number }>; unmatched: string[] } {
     const ingredients = Object.values(INGREDIENT_MAP);
-    const grams = matchPantry(text, ingredients);
+    const grams = matchPantryWithQuantities(text, ingredients);
     const matched = Object.entries(grams).map(([id, qty]) => ({
       ingredient_id: id,
       name: INGREDIENT_MAP[id]?.name ?? id,

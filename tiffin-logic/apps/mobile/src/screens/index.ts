@@ -9,6 +9,7 @@ export * from './MascotGallery';
 export * from './PantryScreen';
 export * from './PlanScreen';
 export * from './PlannerScreen';
+export * from './PlusScreen';
 export * from './ProfileScreen';
 export * from './RecipeScreen';
 export * from './SignInScreen';

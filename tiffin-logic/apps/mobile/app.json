@@ -42,6 +42,16 @@
         {
           "locationWhenInUsePermission": "Tiffin Logic uses your location to show your city, so you know which market prices to set."
         }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Tiffin Logic uses the microphone so you can talk to Tiffin Buddy: change your plan, add to your pantry or shopping list by voice.",
+          "speechRecognitionPermission": "Tiffin Logic turns what you say into text so Tiffin Buddy can act on it.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox"
+          ]
+        }
       ]
     ]
   }

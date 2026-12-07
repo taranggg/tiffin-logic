@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api, type AiTurn, type PlusFeature } from '../../api';
-import { useApp, useAuth, useBusy, useFeedback, usePlus } from '../../providers';
-import { Above, Avatar, BotAvatar, BrushShape, Sparkle, ErrorNote, Pan, Tomato, PrimaryButton, Tap, TextLink, Mascot, useTabBarSpace } from '../../components';
+import { useApp, useAuth, useFeedback, usePlus } from '../../providers';
+import { Avatar, BotAvatar, Sparkle, ErrorNote, Pan, Tomato, PrimaryButton, Tap, TextLink, Mascot, useTabBarSpace } from '../../components';
 import { WEB_INPUT_RESET, colors, font, radius, space, type } from '../../theme';
 import { displayName, rupees } from '../../utils';
 import { ArrowRight, Barbell, Basket, ChatCircleDots, Check, Coins, Crown, Jar, Leaf, Lightning, Lock, Microphone, PaperPlaneTilt, ShoppingCart, SpeakerHigh, SpeakerSlash, X } from '../../constants';
@@ -74,8 +74,9 @@ export function AiScreen() {
   const { notify } = useFeedback();
   const [turns, setTurns] = useState<Turn[]>([]);
   const [message, setMessage] = useState('');
+  // While a reply is on its way the thread shows a typing bubble, like any
+  // chat app: no full-screen loader, and you can keep reading or typing.
   const [busy, setBusy] = useState(false);
-  useBusy(busy, 'Plan Chat is re-planning your week…');
   const [error, setError] = useState<{ e: unknown; text: string; fridge: boolean } | null>(null);
   const [inputError, setInputError] = useState<string | undefined>();
   const [usage, setUsage] = useState<{ used_today: number; limit: number } | null>(null);
@@ -84,7 +85,6 @@ export function AiScreen() {
   const speaker = useSpeak(settings.lang ?? 'en');
   const canSpeak = plus.has('voice_replies') && speakOn;
   const [historyLoading, setHistoryLoading] = useState(false);
-  useBusy(historyLoading, 'Loading your conversation…');
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const openedAt = useRef(new Date()).current;
   // Say it and it is sent: no typing, no extra tap.
@@ -253,7 +253,7 @@ export function AiScreen() {
             </AiBubble>
           )}
 
-
+          {historyLoading && turns.length === 0 ? <Text style={styles.historyNote}>Loading earlier messages…</Text> : null}
 
           {turns.map((turn) =>
             turn.who === 'you' ? (
@@ -267,25 +267,7 @@ export function AiScreen() {
             ) : (
               <View key={turn.id} style={{ gap: space.sm }}>
                 <AiBubble at={turn.at}>{turn.text}</AiBubble>
-                {typeof turn.costAfter === 'number' && typeof turn.costBefore === 'number' && turn.costBefore !== turn.costAfter ? (
-                  <CostImpact before={turn.costBefore} after={turn.costAfter} />
-                ) : null}
-                {turn.applied && turn.applied.length > 0 ? (
-                  <View style={styles.applied}>
-                    {turn.applied.slice(0, 3).map((line) => (
-                      <View key={line} style={styles.appliedRow}>
-                        <Check size={14} color={colors.tealDark} weight="bold" />
-                        <Text style={styles.appliedLine}>{line}</Text>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-                {turn.rejected && turn.rejected.length > 0 ? (
-                  <View style={styles.appliedRow}>
-                    <X size={14} color={colors.redDark} weight="bold" />
-                    <Text style={styles.rejected}>Could not do: {turn.rejected[0]}</Text>
-                  </View>
-                ) : null}
+                <PlanUpdate turn={turn} />
                 {turn.plus ? (
                   <Tap onPress={() => go({ name: 'plus', feature: turn.plus })} style={styles.plusCard} scaleTo={0.98} accessibilityLabel="See Tiffin Logic Plus" testID="chat-plus">
                     <Crown size={22} color={colors.amber} weight="fill" />
@@ -297,6 +279,8 @@ export function AiScreen() {
             ),
           )}
 
+
+          {busy ? <TypingBubble /> : null}
 
           {error ? <ErrorNote error={error.e} context="chat" onRetry={() => void send(error.text, error.fridge)} /> : null}
 
@@ -354,7 +338,7 @@ export function AiScreen() {
                 accessibilityLabel="Message"
                 placeholder={voice.listening ? 'Listening… speak now' : user ? 'Ask or tell me anything…' : 'Sign in to chat'}
                 placeholderTextColor={colors.inkFaint}
-                editable={!!user && !busy}
+                editable={!!user}
                 onSubmitEditing={() => void send(message)}
                 style={styles.input}
                 returnKeyType="send"
@@ -451,33 +435,88 @@ function AiBubble({ children, at }: { children: React.ReactNode; at: Date }) {
   );
 }
 
-/** Before → after, then the saving, on a teal brush band. */
-function CostImpact({ before, after }: { before: number; after: number }) {
-  const saved = before - after;
+/** Three dots in an assistant bubble while the reply is on its way. */
+function TypingBubble() {
+  const reduced = useReducedMotion();
+  const dots = useRef([0, 1, 2].map(() => new Animated.Value(reduced ? 1 : 0.3))).current;
+  useEffect(() => {
+    if (reduced) return;
+    const loop = Animated.loop(
+      Animated.stagger(
+        160,
+        dots.map((d) =>
+          Animated.sequence([
+            Animated.timing(d, { toValue: 1, duration: 280, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
+            Animated.timing(d, { toValue: 0.3, duration: 280, easing: Easing.in(Easing.quad), useNativeDriver: Platform.OS !== 'web' }),
+          ]),
+        ),
+      ),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [dots, reduced]);
   return (
-    <View style={styles.impact} accessibilityLabel={`Plan cost ${rupees(before)} to ${rupees(after)}`}>
-      <BrushShape color={colors.tealSoft} variant={2} />
-      <Sparkle size={22} style={{ position: 'absolute', right: -2, top: -14 }} />
-      <Above style={{ marginRight: space.sm }}>
-        <Coins size={30} color={colors.amber} weight="fill" />
-      </Above>
-      <View style={{ flex: 1 }}>
-        <View style={styles.impactRow}>
-          <Text style={styles.impactLabel}>This plan</Text>
-          <Text style={styles.impactOld}>{rupees(before)}</Text>
-          <Above>
+    <View style={styles.aiRow} accessibilityLabel="Tiffin Buddy is typing" accessibilityLiveRegion="polite" testID="chat-typing">
+      <BotAvatar />
+      <View style={[styles.aiBubble, styles.typing]}>
+        {dots.map((d, i) => (
+          <Animated.View key={i} style={[styles.dot, { opacity: d, transform: [{ translateY: d.interpolate({ inputRange: [0.3, 1], outputRange: [0, -3] }) }] }]} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * What a reply did to the plan: cost before and after, the changes made and
+ * anything that could not be done. A neutral card, so it reads as a result
+ * rather than as something you or the assistant said.
+ */
+function PlanUpdate({ turn }: { turn: Turn }) {
+  const cost = typeof turn.costAfter === 'number' && typeof turn.costBefore === 'number' && turn.costBefore !== turn.costAfter ? { before: turn.costBefore, after: turn.costAfter } : null;
+  const applied = turn.applied?.slice(0, 3) ?? [];
+  const rejected = turn.rejected?.[0];
+  if (!cost && applied.length === 0 && !rejected) return null;
+  const saved = cost ? cost.before - cost.after : 0;
+  return (
+    <View style={styles.update} testID="chat-plan-update">
+      <View style={styles.updateHead}>
+        <Coins size={18} color={colors.amber} weight="fill" />
+        <Text style={styles.updateTitle}>Plan update</Text>
+      </View>
+      {cost ? (
+        <View accessibilityLabel={`Plan cost ${rupees(cost.before)} to ${rupees(cost.after)}`}>
+          <View style={styles.impactRow}>
+            <Text style={styles.impactLabel}>This plan</Text>
+            <Text style={styles.impactOld}>{rupees(cost.before)}</Text>
             <ArrowRight size={16} color={colors.ink} weight="bold" />
-          </Above>
-          <Text style={styles.impactNew}>{rupees(after)}</Text>
-        </View>
-        <View style={styles.impactRule} />
-        <View style={styles.impactRow}>
-          <Text style={[styles.impactLabel, { flex: 1 }]}>{saved > 0 ? 'You save' : 'It costs more by'}</Text>
-          <View style={[styles.savePill, saved <= 0 && { backgroundColor: colors.redSoft }]}>
-            <Text style={styles.saveText}>{rupees(Math.abs(saved))}</Text>
+            <Text style={styles.impactNew}>{rupees(cost.after)}</Text>
+          </View>
+          <View style={styles.impactRule} />
+          <View style={styles.impactRow}>
+            <Text style={styles.impactLabel}>{saved > 0 ? 'You save' : 'It costs more by'}</Text>
+            <View style={[styles.savePill, saved <= 0 && { backgroundColor: colors.redSoft }]}>
+              <Text style={styles.saveText}>{rupees(Math.abs(saved))}</Text>
+            </View>
           </View>
         </View>
-      </View>
+      ) : null}
+      {applied.length > 0 || rejected ? (
+        <View style={[styles.updateList, cost ? styles.updateListSplit : null]}>
+          {applied.map((line) => (
+            <View key={line} style={styles.appliedRow}>
+              <Check size={14} color={colors.tealDark} weight="bold" />
+              <Text style={styles.appliedLine}>{line}</Text>
+            </View>
+          ))}
+          {rejected ? (
+            <View style={styles.appliedRow}>
+              <X size={14} color={colors.redDark} weight="bold" />
+              <Text style={styles.rejected}>Could not do: {rejected}</Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -539,17 +578,24 @@ const styles = StyleSheet.create({
   signBarTitle: { fontFamily: font.bodyBold, fontSize: 16, color: colors.ink },
   signBarSub: { ...type.small },
 
-  impact: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18, paddingVertical: 14, marginLeft: 20 },
+  typing: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 14, paddingHorizontal: 16 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.amberDark },
+  historyNote: { ...type.caption, textAlign: 'center' },
+
+  update: { marginLeft: 42, backgroundColor: colors.paperDeep, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 14, paddingVertical: 12, gap: space.sm },
+  updateHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  updateTitle: { fontFamily: font.bodyBold, fontSize: 12, letterSpacing: 0.4, textTransform: 'uppercase', color: colors.inkSoft },
+  updateList: { gap: 4 },
+  updateListSplit: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: space.sm },
   impactRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   impactLabel: { fontFamily: font.bodySemi, fontSize: 14.5, color: colors.ink, flex: 1 },
   impactOld: { fontFamily: font.bodySemi, fontSize: 14, color: colors.inkSoft, textDecorationLine: 'line-through', textDecorationColor: colors.red },
   impactNew: { ...type.moneySm, fontSize: 18 },
-  impactRule: { height: 1, backgroundColor: 'rgba(1,22,39,0.12)', marginVertical: 7 },
+  impactRule: { height: 1, backgroundColor: 'rgba(1,22,39,0.10)', marginVertical: 7 },
   savePill: { backgroundColor: colors.teal, borderRadius: radius.xs, paddingHorizontal: 10, paddingVertical: 3 },
   saveText: { ...type.moneySm },
 
-  applied: { marginLeft: 42, gap: 2 },
-  appliedRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginLeft: 42 },
+  appliedRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   appliedLine: { fontFamily: font.body, fontSize: 13, color: colors.tealDark, lineHeight: 18, flex: 1 },
   rejected: { fontFamily: font.body, fontSize: 13, color: colors.redDark, flex: 1 },
 

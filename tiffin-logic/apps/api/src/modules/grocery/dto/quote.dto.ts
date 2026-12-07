@@ -12,4 +12,3 @@ export class QuoteDto {
   @IsObject()
   prices?: Record<string, number>;
 }
-

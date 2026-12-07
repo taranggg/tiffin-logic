@@ -166,7 +166,8 @@ export class AiService {
     await this.enforceQuota(user, 'chat_edit');
 
     const turn: Turn = { plan, notes: [], applied: [], rejected: [], client: [] };
-    const todayDay = plan && client.today_day && client.today_day <= plan.input.duration_days ? client.today_day : undefined;
+    const todayDay =
+      plan && client.today_day && client.today_day <= plan.input.duration_days ? client.today_day : undefined;
     const prices = cleanPrices(client.prices);
 
     const parsed = parseAssistant({
@@ -201,10 +202,16 @@ export class AiService {
       } else {
         // No plan yet: a plan-shaped request ("₹1500 a week, veg, for two") starts one.
         // "make it cheaper" with nothing to make cheaper is not a request for a plan.
-        const planShaped = /(\bplan\b|\bweek|\bdays?\b|\bmonth|\bmeals?\b|₹|\brs\b|\brupees?\b|\bbudget\b|\bveg|\bjain\b|\bvegan\b|\bpeople\b|\badults?\b|\bkids?\b|\bchildren\b)/i.test(planText);
-        const created = planShaped && (await this.createPlanFromWords(planText, turn, user, prices, { onlyIfChanges: true }));
+        const planShaped =
+          /(\bplan\b|\bweek|\bdays?\b|\bmonth|\bmeals?\b|₹|\brs\b|\brupees?\b|\bbudget\b|\bveg|\bjain\b|\bvegan\b|\bpeople\b|\badults?\b|\bkids?\b|\bchildren\b)/i.test(
+            planText,
+          );
+        const created =
+          planShaped && (await this.createPlanFromWords(planText, turn, user, prices, { onlyIfChanges: true }));
         if (!created) {
-          turn.notes.push('You do not have a plan yet. Say something like "make me a veg plan for ₹1500" and I will build one.');
+          turn.notes.push(
+            'You do not have a plan yet. Say something like "make me a veg plan for ₹1500" and I will build one.',
+          );
         }
       }
     }
@@ -252,7 +259,9 @@ export class AiService {
       if (Object.keys(added).length > 0 && this.pantry) {
         turn.pantry = await this.pantry.addItems(user.id, added);
         turn.applied.push(`Pantry: added ${this.names(Object.keys(added))}`);
-        turn.notes.push('I saved those to your pantry, so your next plan uses them first. Re-planning this week around them is part of Plus.');
+        turn.notes.push(
+          'I saved those to your pantry, so your next plan uses them first. Re-planning this week around them is part of Plus.',
+        );
         turn.plusRequired = 'fridge_replan';
       }
     }
@@ -261,6 +270,9 @@ export class AiService {
       if (changes.duration_days > max) {
         delete changes.duration_days;
         turn.rejected.push(`Plans longer than ${max} days are part of Plus.`);
+        turn.notes.push(
+          `Plans longer than ${max} days are part of Plus, so this one stays at ${turn.plan?.input.duration_days ?? max} days.`,
+        );
         turn.plusRequired = 'long_plans';
       }
     }
@@ -299,7 +311,9 @@ export class AiService {
       turn.applied.push('New plan', ...describeChanges(changes, input));
       turn.notes.push(
         `Your new ${input.duration_days}-day plan is ready: ${rupees(b.total_eaten_cost_inr)} for ${created.meals.length} meals` +
-          (b.fits_budget ? `, inside your ${rupees(b.budget_inr)} budget.` : `, ${rupees(b.gap_inr)} over your ${rupees(b.budget_inr)} budget.`),
+          (b.fits_budget
+            ? `, inside your ${rupees(b.budget_inr)} budget.`
+            : `, ${rupees(b.gap_inr)} over your ${rupees(b.budget_inr)} budget.`),
       );
       turn.client.push({ type: 'navigate', to: 'week' });
     } catch (error) {
@@ -388,7 +402,8 @@ export class AiService {
         const list = items.map((i) => (i.ingredient_id ? `${i.name} (${grams(i.qty_to_buy_g)})` : i.name));
         turn.applied.push(`Shopping list: added ${list.join(', ')}`);
         turn.notes.push(
-          `Added to your shopping list: ${list.join(', ')}.` + (priced.length > 0 ? ` That is about ${rupees(cost)} at your prices.` : ''),
+          `Added to your shopping list: ${list.join(', ')}.` +
+            (priced.length > 0 ? ` That is about ${rupees(cost)} at your prices.` : ''),
         );
         return;
       }
@@ -401,7 +416,7 @@ export class AiService {
       case 'grocery_clear_extras': {
         turn.client.push(action);
         turn.applied.push('Shopping list: extras cleared');
-        turn.notes.push('Cleared the items you added by hand. The plan\'s own list stays.');
+        turn.notes.push("Cleared the items you added by hand. The plan's own list stays.");
         return;
       }
       case 'grocery_mark': {
@@ -434,11 +449,14 @@ export class AiService {
         if (!recipe) return;
         turn.client.push(action);
         turn.applied.push(`${action.on ? 'Saved' : 'Removed'} ${recipe.name} ${action.on ? 'to' : 'from'} favourites`);
-        turn.notes.push(action.on ? `Saved ${recipe.name} to your favourites.` : `Removed ${recipe.name} from your favourites.`);
+        turn.notes.push(
+          action.on ? `Saved ${recipe.name} to your favourites.` : `Removed ${recipe.name} from your favourites.`,
+        );
         return;
       }
       case 'navigate': {
-        if ((action.to === 'recipe' || action.to === 'cook') && (!action.recipe_id || !RECIPE_MAP[action.recipe_id])) return;
+        if ((action.to === 'recipe' || action.to === 'cook') && (!action.recipe_id || !RECIPE_MAP[action.recipe_id]))
+          return;
         if (action.to === 'week' && !plan) {
           turn.notes.push('There is no plan to show yet. Say "make me a plan" to start one.');
           return;
@@ -449,7 +467,16 @@ export class AiService {
             ? `the recipe for ${RECIPE_MAP[action.recipe_id!].name}`
             : action.to === 'cook'
               ? `cook mode for ${RECIPE_MAP[action.recipe_id!].name}`
-              : { week: 'your week', grocery: 'your shopping list', pantry: 'your pantry', profile: 'your profile', household: 'your household', favourites: 'your favourites', planner: 'the planner', plus: 'Tiffin Logic Plus' }[action.to];
+              : {
+                  week: 'your week',
+                  grocery: 'your shopping list',
+                  pantry: 'your pantry',
+                  profile: 'your profile',
+                  household: 'your household',
+                  favourites: 'your favourites',
+                  planner: 'the planner',
+                  plus: 'Tiffin Logic Plus',
+                }[action.to];
         turn.notes.push(`Opening ${label}.`);
         return;
       }
@@ -467,7 +494,9 @@ export class AiService {
       }
       case 'share_grocery': {
         turn.client.push(action);
-        turn.notes.push(action.via === 'whatsapp' ? 'Opening WhatsApp with your list.' : 'Opening share for your list.');
+        turn.notes.push(
+          action.via === 'whatsapp' ? 'Opening WhatsApp with your list.' : 'Opening share for your list.',
+        );
         return;
       }
     }
@@ -516,11 +545,7 @@ export class AiService {
    * Text works with no external service. A photo needs a vision model, and we
    * say so instead of pretending to read it.
    */
-  async fridge(
-    user: AuthUser,
-    planId: string,
-    input: { text?: string; image_base64?: string },
-  ): Promise<AiTurnResult> {
+  async fridge(user: AuthUser, planId: string, input: { text?: string; image_base64?: string }): Promise<AiTurnResult> {
     const plan = await this.plans.findOne(planId, user.id);
     await this.billing?.assert(user.id, 'fridge_replan');
 
@@ -731,11 +756,7 @@ export class AiService {
   }
 
   /** Clamp and drop anything outside the engine's contract. */
-  private sanitiseChanges(
-    raw: RebuildChanges,
-    plan: StoredPlan,
-    rejected: string[],
-  ): Partial<PlannerInput> {
+  private sanitiseChanges(raw: RebuildChanges, plan: StoredPlan, rejected: string[]): Partial<PlannerInput> {
     const out: Partial<PlannerInput> = {};
 
     if (raw.budget_inr !== undefined) {
@@ -809,7 +830,11 @@ export class AiService {
         : `that is ${rupees(budget.gap_inr)} over your ${rupees(budget.budget_inr)} budget`;
       const delta = Math.round(before.budget.total_eaten_cost_inr - budget.total_eaten_cost_inr);
       const movement =
-        delta > 0 ? ` You save about ${rupees(delta)} on food.` : delta < 0 ? ` Food costs about ${rupees(-delta)} more.` : '';
+        delta > 0
+          ? ` You save about ${rupees(delta)} on food.`
+          : delta < 0
+            ? ` Food costs about ${rupees(-delta)} more.`
+            : '';
 
       parts.push(
         `The week now comes to ${rupees(budget.total_eaten_cost_inr)} for ${after.meals.length} meals — ${verdict}.${movement}`,
@@ -821,9 +846,7 @@ export class AiService {
       // already explained ("Chicken is not part of a veg plan…") only needs to
       // reach the action log, not the user's eyeballs.
       const lead_ = clean.toLowerCase();
-      const extra = outcome.rejected.filter(
-        (r) => r && !lead_.includes(r.toLowerCase().replace(/\.$/, '')),
-      );
+      const extra = outcome.rejected.filter((r) => r && !lead_.includes(r.toLowerCase().replace(/\.$/, '')));
       if (extra.length > 0) parts.push(extra.join(' '));
     }
 

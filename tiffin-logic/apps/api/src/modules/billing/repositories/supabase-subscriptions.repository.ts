@@ -7,7 +7,8 @@ export class SupabaseSubscriptionsRepository implements SubscriptionsRepository 
   private readonly db: SupabaseRestClient;
 
   constructor(clientOrConfig: SupabaseRestClient | SupabaseConfig, fetchImpl?: FetchLike) {
-    this.db = clientOrConfig instanceof SupabaseRestClient ? clientOrConfig : new SupabaseRestClient(clientOrConfig, fetchImpl);
+    this.db =
+      clientOrConfig instanceof SupabaseRestClient ? clientOrConfig : new SupabaseRestClient(clientOrConfig, fetchImpl);
   }
 
   async get(userId: string): Promise<SubscriptionRecord | null> {

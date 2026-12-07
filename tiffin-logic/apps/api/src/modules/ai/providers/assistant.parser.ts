@@ -1,5 +1,10 @@
 import { RECIPES, type MealSlot, type PlannerInput } from '@tiffin-logic/planner-engine';
-import { matchPantry, matchPantryWithQuantities, splitItemList, type PantryIngredient } from '../../pantry/pantry-matcher.js';
+import {
+  matchPantry,
+  matchPantryWithQuantities,
+  splitItemList,
+  type PantryIngredient,
+} from '../../pantry/pantry-matcher.js';
 import type { AssistantAction, NavTarget } from '../ai.types.js';
 
 /**
@@ -17,7 +22,10 @@ import type { AssistantAction, NavTarget } from '../ai.types.js';
 
 export interface AssistantParseContext {
   message: string;
-  plan: { input: PlannerInput; meals: Array<{ day: number; slot: MealSlot; recipe_id: string; recipe_name: string }> } | null;
+  plan: {
+    input: PlannerInput;
+    meals: Array<{ day: number; slot: MealSlot; recipe_id: string; recipe_name: string }>;
+  } | null;
   /** Which plan day "today" is, from the phone. */
   todayDay?: number;
   ingredients: PantryIngredient[];
@@ -137,7 +145,8 @@ const NAV_WORDS: Array<{ to: NavTarget; re: RegExp }> = [
   { to: 'week', re: /\b(plan|week|menu|meals|home)\b/ },
 ];
 
-const CHANGE_VERBS = /\b(swap|change|replace|instead|make it|set|increase|decrease|raise|lower|reduce|cheaper|costlier|more|less|add|put|no|without|only)\b/;
+const CHANGE_VERBS =
+  /\b(swap|change|replace|instead|make it|set|increase|decrease|raise|lower|reduce|cheaper|costlier|more|less|add|put|no|without|only)\b/;
 
 /** One clause → zero or more actions (or a question back). */
 function parseClause(clause: string, ctx: AssistantParseContext, out: AssistantParse): boolean {
@@ -172,8 +181,12 @@ function parseClause(clause: string, ctx: AssistantParseContext, out: AssistantP
   }
 
   // ---- a whole new plan -----------------------------------------------------
+  // "make me a veg plan for ₹1000", "build a new weekly menu". Only "a/an/new": "make my week cheaper" is an edit.
+  const askForPlan =
+    /\b(make|create|build|start|give|banao|bana do)( me| us)? (a|an|new)\b[^.]{0,40}\b(plan|week|menu)\b/.test(msg);
   if (
-    /\b((new|fresh|another) (plan|week|menu|meal plan)|start over|start again|plan (a|my|the) (new )?(week|month)|make (me )?a (meal )?plan|create (a |my )?(meal )?plan|plan my meals|naya plan)\b/.test(
+    askForPlan ||
+    /\b((new|fresh|another) (plan|week|menu|meal plan)|start over|start again|plan (a|my|the) (new )?(week|month)|plan my meals|naya plan)\b/.test(
       msg,
     )
   ) {
@@ -196,14 +209,23 @@ function parseClause(clause: string, ctx: AssistantParseContext, out: AssistantP
       return true;
     }
     const removing = ranOut || /\b(remove|delete|take out|hata|nikal|no more)\b/.test(msg);
-    const text = itemsText(clause, /\b(pantry|stock|kitchen shelf|ran out of|run out of|out of|used up|khatam|hatao|hata|nikalo|nikal)\b/gi);
+    const text = itemsText(
+      clause,
+      /\b(pantry|stock|kitchen shelf|ran out of|run out of|out of|used up|khatam|hatao|hata|nikalo|nikal)\b/gi,
+    );
     if (removing) {
       const ids = Object.keys(matchPantry(text, ctx.ingredients));
-      if (ids.length === 0) out.asks.push('Which items should I take out of your pantry? Try "remove paneer from my pantry".');
+      if (ids.length === 0)
+        out.asks.push('Which items should I take out of your pantry? Try "remove paneer from my pantry".');
       else push({ type: 'pantry_remove', ingredient_ids: ids });
       return true;
     }
-    const asking = /\b(what|whats|show|list|kya|see|view|check)\b/.test(msg) && !/\b(add|put|bought|got)\b/.test(msg);
+    const adding = /\b(add|put|bought|got|have)\b/.test(msg);
+    if (/\b(open|go to|goto|take me|dikhao|kholo|navigate)\b/.test(msg) && !adding) {
+      push({ type: 'navigate', to: 'pantry' });
+      return true;
+    }
+    const asking = /\b(what|whats|show|list|kya|see|view|check)\b/.test(msg) && !adding;
     if (asking) {
       push({ type: 'answer', topic: 'pantry' });
       return true;
@@ -226,7 +248,10 @@ function parseClause(clause: string, ctx: AssistantParseContext, out: AssistantP
     (/\b(got|tick|check off)\b/.test(msg) && listWord);
   if (untick || bought) {
     const all = /\b(all|everything|sab|sabkuch|whole list)\b/.test(msg);
-    const text = itemsText(clause, /\b(bought|got|purchased|picked up|le liya|kharid liya|kharida|untick|uncheck|unmark|tick|check|clear|ticks|reset|not|grocery|groceries|shopping|list|basket|cart|already|everything|whole)\b/gi);
+    const text = itemsText(
+      clause,
+      /\b(bought|got|purchased|picked up|le liya|kharid liya|kharida|untick|uncheck|unmark|tick|check|clear|ticks|reset|not|grocery|groceries|shopping|list|basket|cart|already|everything|whole)\b/gi,
+    );
     const ids = all ? 'all' : Object.keys(matchPantry(text, ctx.ingredients));
     if (ids !== 'all' && ids.length === 0) {
       if (untick) push({ type: 'grocery_mark', ingredient_ids: 'all', bought: false });
@@ -248,7 +273,10 @@ function parseClause(clause: string, ctx: AssistantParseContext, out: AssistantP
       push({ type: 'grocery_clear_extras' });
       return true;
     }
-    const text = itemsText(clause, /\b(grocery|groceries|shopping|list|basket|cart|need to buy|buy|need|lana|lena|kharidna|items?)\b/gi);
+    const text = itemsText(
+      clause,
+      /\b(grocery|groceries|shopping|list|basket|cart|need to buy|buy|need|lana|lena|kharidna|items?)\b/gi,
+    );
     if (/\b(remove|delete|hata|take off|cross off|strike)\b/.test(msg)) {
       const names = splitItemList(text);
       if (names.length === 0) out.asks.push('Which item should I take off the list?');
@@ -267,7 +295,9 @@ function parseClause(clause: string, ctx: AssistantParseContext, out: AssistantP
   }
 
   // ---- cooked --------------------------------------------------------------
-  if (/\b(cooked|made|have made|bana liya|banaya|bana diya|done cooking|finished cooking|ate|kha liya|eaten)\b/.test(msg)) {
+  if (
+    /\b(cooked|made|have made|bana liya|banaya|bana diya|done cooking|finished cooking|ate|kha liya|eaten)\b/.test(msg)
+  ) {
     if (!needPlan('mark a meal cooked')) return true;
     const cooked = !/\b(not|didnt|did not|havent|have not|undo|nahi|unmark)\b/.test(msg);
     const day = dayIn(msg, ctx) ?? ctx.todayDay ?? 1;
@@ -276,13 +306,19 @@ function parseClause(clause: string, ctx: AssistantParseContext, out: AssistantP
       const recipe = findRecipe(msg, ctx);
       slot = ctx.plan!.meals.find((m) => m.day === day && m.recipe_id === recipe)?.slot ?? null;
     }
-    if (!slot) out.asks.push(`Which meal on day ${day} did you cook: ${ctx.plan!.input.slots.map((s) => s.replace('_', ' ')).join(', ')}?`);
+    if (!slot)
+      out.asks.push(
+        `Which meal on day ${day} did you cook: ${ctx.plan!.input.slots.map((s) => s.replace('_', ' ')).join(', ')}?`,
+      );
     else push({ type: 'mark_cooked', day, slot, cooked });
     return true;
   }
 
   // ---- favourites ----------------------------------------------------------
-  if (/\b(favourite|favorite|favourites|favorites|bookmark|heart|unfavourite|unfavorite)\b/.test(msg) && !/\b(open|show|go to|see|view)\b/.test(msg)) {
+  if (
+    /\b(favourite|favorite|favourites|favorites|bookmark|heart|unfavourite|unfavorite)\b/.test(msg) &&
+    !/\b(open|show|go to|see|view)\b/.test(msg)
+  ) {
     const on = !/\b(remove|unfavourite|unfavorite|delete|unheart|un heart|not)\b/.test(msg);
     const recipe = findRecipe(msg, ctx);
     if (!recipe) out.asks.push('Which dish? Try "save poha to my favourites".');
@@ -292,7 +328,8 @@ function parseClause(clause: string, ctx: AssistantParseContext, out: AssistantP
 
   // ---- recipes and cook mode ------------------------------------------------
   const cookMode = /\b(start cooking|cook mode|cooking mode|lets cook|let us cook|cook now)\b/.test(msg);
-  const recipeAsk = /\b(how (do i|to|can i) (make|cook|prepare)|recipe|kaise banate|kaise banaye|kaise banau|method for)\b/.test(msg);
+  const recipeAsk =
+    /\b(how (do i|to|can i) (make|cook|prepare)|recipe|kaise banate|kaise banaye|kaise banau|method for)\b/.test(msg);
   if (cookMode || recipeAsk) {
     const recipe = findRecipe(msg, ctx);
     if (!recipe) {
@@ -307,19 +344,37 @@ function parseClause(clause: string, ctx: AssistantParseContext, out: AssistantP
 
   // ---- questions about the plan ---------------------------------------------
   const question = /\b(what|whats|which|kya|tell me|show me)\b/.test(msg);
-  if (question && /\b(breakfast|lunch|dinner|snacks?|eat|eating|menu|cook|cooking|khana|today|tomorrow|day \d{1,2}|meals?)\b/.test(msg) && !CHANGE_VERBS.test(msg)) {
+  if (
+    question &&
+    /\b(breakfast|lunch|dinner|snacks?|eat|eating|menu|cook|cooking|khana|today|tomorrow|day \d{1,2}|meals?)\b/.test(
+      msg,
+    ) &&
+    !CHANGE_VERBS.test(msg)
+  ) {
     if (!needPlan('tell you the menu')) return true;
-    push({ type: 'answer', topic: 'meals', day: dayIn(msg, ctx) ?? ctx.todayDay ?? 1, slot: slotIn(msg, ctx.plan) ?? undefined });
+    push({
+      type: 'answer',
+      topic: 'meals',
+      day: dayIn(msg, ctx) ?? ctx.todayDay ?? 1,
+      slot: slotIn(msg, ctx.plan) ?? undefined,
+    });
     return true;
   }
-  if (/\b(how much|cost|costs|spend|spent|budget left|money left|kitna|kharcha)\b/.test(msg) && !CHANGE_VERBS.test(msg) && !/\d/.test(msg)) {
+  if (
+    /\b(how much|cost|costs|spend|spent|budget left|money left|kitna|kharcha)\b/.test(msg) &&
+    !CHANGE_VERBS.test(msg) &&
+    !/\d/.test(msg)
+  ) {
     if (!needPlan('price it')) return true;
     push({ type: 'answer', topic: 'budget' });
     return true;
   }
 
   // ---- open a screen ---------------------------------------------------------
-  if (/\b(open|show|go to|goto|take me|see|view|dikhao|kholo|jao|navigate)\b/.test(msg) || /\b(upgrade|subscribe)\b/.test(msg)) {
+  if (
+    /\b(open|show|go to|goto|take me|see|view|dikhao|kholo|jao|navigate)\b/.test(msg) ||
+    /\b(upgrade|subscribe)\b/.test(msg)
+  ) {
     const target = NAV_WORDS.find((n) => n.re.test(msg));
     if (target) {
       push({ type: 'navigate', to: target.to });

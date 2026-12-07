@@ -20,8 +20,14 @@ export type PlusFeature = (typeof PLUS_FEATURES)[number];
 
 /** Shown on the upgrade screen and in 402 messages. */
 export const PLUS_FEATURE_COPY: Record<PlusFeature, { title: string; body: string }> = {
-  ai_more: { title: 'More AI help every day', body: 'Ten times the daily assistant requests: re-plan, add to lists, ask anything.' },
-  fridge_replan: { title: 'Cook what you already have', body: 'Re-plan this week around what is in your fridge, so less goes to waste.' },
+  ai_more: {
+    title: 'More AI help every day',
+    body: 'Ten times the daily assistant requests: re-plan, add to lists, ask anything.',
+  },
+  fridge_replan: {
+    title: 'Cook what you already have',
+    body: 'Re-plan this week around what is in your fridge, so less goes to waste.',
+  },
   long_plans: { title: '2-week and monthly plans', body: 'Plan 14 or 30 days at once, with one shopping list.' },
   unlimited_history: { title: 'Keep every week', body: 'Save as many past plans as you like and repeat any of them.' },
   household: { title: 'Family sharing', body: 'Share one plan and one shopping list with your household.' },

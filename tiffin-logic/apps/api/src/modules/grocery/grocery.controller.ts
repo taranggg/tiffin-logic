@@ -8,7 +8,13 @@ export function cleanPrices(raw: unknown): Record<string, number> | undefined {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
   const out: Record<string, number> = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>).slice(0, PLAN_BOUNDS.maxPriceItems)) {
-    if (/^[a-z0-9_]{1,64}$/.test(key) && typeof value === 'number' && Number.isFinite(value) && value >= 1 && value <= PLAN_BOUNDS.maxPricePerKg) {
+    if (
+      /^[a-z0-9_]{1,64}$/.test(key) &&
+      typeof value === 'number' &&
+      Number.isFinite(value) &&
+      value >= 1 &&
+      value <= PLAN_BOUNDS.maxPricePerKg
+    ) {
       out[key] = value;
     }
   }

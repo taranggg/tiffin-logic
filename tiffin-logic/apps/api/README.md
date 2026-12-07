@@ -156,9 +156,9 @@ single idempotent write keeps the two sides in sync and makes retries harmless.
 
 | Route | Auth | Behaviour |
 | --- | --- | --- |
-| `POST /ai/chat` | required | `{ plan_id, message }` → re-planned week + `applied[]` / `rejected[]` |
-| `POST /ai/fridge` | required | `{ plan_id, text }` → pantry re-plan; `{ image_base64 }` → **503** (no vision model) |
-| `GET /ai/usage` | required | `{ used_today, limit, provider }` |
+| `POST /ai/chat` | required | `{ plan_id?, message, context?: { today_day?, prices? } }` → `{ reply, plan, applied[], rejected[], client_actions[], pantry?, plus_required? }` |
+| `POST /ai/fridge` | required, **Plus** | `{ plan_id, text }` → pantry re-plan; `{ image_base64 }` → **503** (no vision model) |
+| `GET /ai/usage` | required | `{ used_today, limit, provider }` — `limit` follows the tier |
 | `GET /ai/plans/:planId/messages` | required | Transcript from `chat_messages` (owner or household member) |
 
 The contract is an **intent**, not prose: `swap_meal` (day, slot, recipe_id),
@@ -179,6 +179,50 @@ from `ai_usage`; over the cap is `429`. Tests cover the interesting attacks: an
 invented dish, a real dish that breaks the diet, day 99, a ₹5 budget, an
 invented ingredient id, and a model that tries to quote ₹99 — each is refused or
 rewritten before it reaches a plan.
+
+**The assistant: the whole app by chat.** `/ai/chat` is not only plan edits.
+`providers/assistant.parser.ts` (deterministic, runs before any provider) splits
+a message into clauses ("add rice to my pantry, then make it cheaper") and
+claims the ones that are app actions; the rest go to the plan provider as before.
+
+| Said | Action | Applied |
+| --- | --- | --- |
+| "add 2 kg rice and 500 g paneer to my pantry", "ran out of atta", "clear my pantry" | `pantry_add` / `pantry_remove` / `pantry_clear` | server (`pantry` table) |
+| "make me a veg plan for ₹1200" (also with no `plan_id`) | `create_plan` | server — saved pantry and `context.prices` folded in |
+| "what's for dinner today?", "how much is this plan?", "what's in my pantry?", "what can you do?" | `answer` | server — reply quotes engine figures only |
+| "add 2 kg sugar and dish soap to my shopping list" | `grocery_add` | device — items priced by `quoteIngredient`; unknown items stay unpriced |
+| "I bought onions", "untick everything", "remove sugar from the list" | `grocery_mark` / `grocery_remove` | device |
+| "I cooked today's dinner" | `mark_cooked` | device (`context.today_day` resolves "today") |
+| "save poha to favourites", "how do I make poha", "open my shopping list" | `favourite` / `navigate` | device |
+| "turn off reminders", "switch to Hindi", "send the list on WhatsApp" | `settings` / `share_grocery` | device |
+
+Every id is checked against the engine tables before it is returned, and
+device actions come back in `client_actions` for the app to carry out.
+
+### Plus (`modules/billing`)
+
+| Route | Auth | Behaviour |
+| --- | --- | --- |
+| `GET /billing/plans` | — | prices + Plus feature list |
+| `GET /billing/me` | required | `{ tier, features, limits: { ai_daily, saved_plans, max_days }, renews_at, store, test_payments }` |
+| `POST /billing/checkout` | required | `{ period: 'monthly' \| 'yearly' }` → Plus. **Test payments only** (no money taken); **503** when `BILLING_TEST_PAYMENTS` is off |
+| `POST /billing/cancel` | required | back to free |
+
+| Feature id | Free | Plus | Enforced in |
+| --- | --- | --- | --- |
+| `ai_more` | 10 AI requests/day | 100 | `AiService` quota |
+| `fridge_replan` | "I have X at home" saves to the pantry only | re-plans the week around it | `AiService`, `POST /ai/fridge` |
+| `long_plans` | up to 7 days | 14 / 30 days | `PlansService.create` / `reapply` (guests too) |
+| `unlimited_history` | 3 saved plans | unlimited | `PlansService.create` |
+| `household` | can join when invited | can create and invite | `HouseholdsService` |
+| `voice_replies` | — | spoken replies | app only |
+
+A locked request is **402** `{ error: "PlusRequired", feature, message }`.
+Entitlements fail closed: if the subscription row cannot be read, the account
+is treated as free. A Plus row past `renews_at` counts as free.
+
+`POST /grocery/quote` (public) `{ text, prices? }` → `{ items, unmatched }`:
+shopping-list extras priced by the engine's pack-size rule.
 
 **Shortlist vs pool.** A *model* may only choose dish ids from the engine
 shortlist (`buildShortlists`, ~40 per slot) — anything else is refused. But when
@@ -285,6 +329,9 @@ Copy `.env.example` when setting up a new machine.
 | `BODY_LIMIT` | 2mb | JSON body cap |
 | `RATE_LIMIT_TTL_MS` / `RATE_LIMIT_MAX` | 60000 / 120 | global per-IP limit |
 | `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_DAILY_LIMIT` | — | optional model-backed chat |
+| `FREE_AI_DAILY_LIMIT` / `PLUS_AI_DAILY_LIMIT` | 10 / 100 | assistant requests per day by tier |
+| `FREE_SAVED_PLANS` / `FREE_MAX_DAYS` | 3 / 7 | free-tier limits |
+| `BILLING_TEST_PAYMENTS` | on outside production | checkout grants Plus without payment; off (and refused) in production unless `true` |
 
 Bad values (a non-numeric port, a zero limit, plain-http Supabase) stop the
 boot with a `ConfigError` naming the variable.

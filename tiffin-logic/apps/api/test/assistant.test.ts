@@ -29,7 +29,14 @@ function config(billing: Partial<AppConfig['billing']> = {}): AppConfig {
     supabase: null,
     allowUnverifiedSignup: true,
     ai: null,
-    billing: { freeAiDailyLimit: 50, plusAiDailyLimit: 100, freeSavedPlans: 3, freeMaxDays: 7, testPayments: true, ...billing },
+    billing: {
+      freeAiDailyLimit: 50,
+      plusAiDailyLimit: 100,
+      freeSavedPlans: 3,
+      freeMaxDays: 7,
+      testPayments: true,
+      ...billing,
+    },
   } as AppConfig;
 }
 
@@ -117,9 +124,14 @@ describe('assistant: the whole app by chat', () => {
     expect((turn.plan as { input: PlannerInput }).input.appliances).toContain('airfryer');
   });
 
-  it('marks today\'s dinner cooked using the phone\'s day, and answers "what\'s for dinner tomorrow"', async () => {
+  it("marks today's dinner cooked using the phone's day, and answers \"what's for dinner tomorrow\"", async () => {
     const cooked = await s.ai.chat(user, s.plan.id, "I cooked today's dinner", { today_day: 2 });
-    expect(find(cooked.client_actions, 'mark_cooked')).toEqual({ type: 'mark_cooked', day: 2, slot: 'dinner', cooked: true });
+    expect(find(cooked.client_actions, 'mark_cooked')).toEqual({
+      type: 'mark_cooked',
+      day: 2,
+      slot: 'dinner',
+      cooked: true,
+    });
 
     const ask = await s.ai.chat(user, s.plan.id, "what's for dinner tomorrow?", { today_day: 2 });
     const dinner = s.plan.meals.find((m) => m.day === 3 && m.slot === 'dinner');
@@ -135,6 +147,8 @@ describe('assistant: the whole app by chat', () => {
   it('opens screens, saves favourites and changes settings', async () => {
     const nav = await s.ai.chat(user, s.plan.id, 'open my shopping list');
     expect(find(nav.client_actions, 'navigate')).toEqual({ type: 'navigate', to: 'grocery' });
+    const pantryNav = await s.ai.chat(user, s.plan.id, 'open my pantry');
+    expect(find(pantryNav.client_actions, 'navigate')).toEqual({ type: 'navigate', to: 'pantry' });
 
     const meal = s.plan.meals[0];
     const fav = await s.ai.chat(user, s.plan.id, `save ${meal.recipe_name.split('(')[0]} to my favourites`);
@@ -165,6 +179,16 @@ describe('assistant: the whole app by chat', () => {
     expect(find(turn.client_actions, 'navigate')).toEqual({ type: 'navigate', to: 'week' });
   });
 
+  it('"make me a veg plan for ₹1000" builds a plan even when every answer matches the defaults', async () => {
+    const turn = await s.ai.chat(user, null, 'make me a veg plan for ₹1000');
+    expect((turn.plan as { input: PlannerInput } | null)?.input.budget_inr).toBe(1000);
+  });
+
+  it('"make my week cheaper" is an edit of this plan, not a new one', async () => {
+    const turn = await s.ai.chat(user, s.plan.id, 'make my week cheaper');
+    expect((turn.plan as { id: string }).id).toBe(s.plan.id);
+  });
+
   it('with no plan and nothing actionable, says how to start one', async () => {
     const turn = await s.ai.chat(user, null, 'make it cheaper');
     expect(turn.plan).toBeNull();
@@ -193,6 +217,9 @@ describe('assistant: Plus limits', () => {
     const turn = await s.ai.chat(user, s.plan.id, 'make it a 14 day plan');
     expect(turn.plus_required).toBe('long_plans');
     expect((turn.plan as { input: PlannerInput }).input.duration_days).toBe(7);
+    // Must not claim a re-plan that did not happen.
+    expect(turn.reply).not.toMatch(/Re-planning/);
+    expect(turn.reply).toMatch(/part of Plus/);
   });
 
   it('free: fridge endpoint answers 402', async () => {
@@ -237,7 +264,13 @@ describe('billing: Free vs Plus', () => {
   it('an expired Plus row counts as free', async () => {
     const subs = new InMemorySubscriptionsRepository();
     const billing = new BillingService(subs, config());
-    await subs.upsert({ user_id: 'u', plan: 'plus', status: 'active', renews_at: '2000-01-01T00:00:00Z', store: 'test' });
+    await subs.upsert({
+      user_id: 'u',
+      plan: 'plus',
+      status: 'active',
+      renews_at: '2000-01-01T00:00:00Z',
+      store: 'test',
+    });
     expect(await billing.isPlus('u')).toBe(false);
   });
 

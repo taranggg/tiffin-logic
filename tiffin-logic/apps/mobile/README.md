@@ -180,8 +180,9 @@ EXPO_PUBLIC_API_URL=http://192.168.1.5:3001   # for a phone on your LAN
 ```
 
 Defaults: same-origin on web (the `server.mjs` proxy handles it, including
-`/pantry`), and `http://localhost:3001` on native. On a physical device,
-`localhost` is the phone — set `EXPO_PUBLIC_API_URL` to your machine's LAN IP.
+`/pantry`), and on native, port 3001 on the host Metro was loaded from (the dev
+machine's LAN IP), so emulators and physical phones on the same network reach
+the API without setup. Set `EXPO_PUBLIC_API_URL` to point anywhere else.
 
 ## Tests
 

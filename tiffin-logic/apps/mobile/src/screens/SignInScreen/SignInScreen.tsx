@@ -70,6 +70,7 @@ export function SignInScreen({ reason }: { reason?: string }) {
   return (
     <Screen
       testID="screen-signin"
+      focus
       footer={
         <View style={{ gap: space.xs }}>
           <PrimaryButton

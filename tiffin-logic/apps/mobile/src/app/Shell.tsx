@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Animated, BackHandler, Easing, Platform, StyleSheet, View } from 'react-native';
 import { BlurTargetView } from 'expo-blur';
-import { TAB_BAR_SPACE, TabBar, TabBarSpaceProvider } from '../components';
-import { activeTab, canGoBack, current, grocerySections, showsTabBar } from '../logic';
+import { SideNav, TAB_BAR_SPACE, TabBar, TabBarSpaceProvider } from '../components';
+import { useLayout } from '../hooks';
+import { NAV_WIDTH, activeTab, canGoBack, current, grocerySections, showsTabBar } from '../logic';
 import { useApp, useAuth, useToastOffset } from '../providers';
 import { motion } from '../theme';
 import { renderRoute } from './routes';
@@ -11,13 +12,17 @@ const NATIVE = Platform.OS !== 'web';
 
 /** Draws the current route, animates the move, and shows the tab bar where it belongs. */
 export function Shell() {
-  const { journey, back, tab, plan, bought } = useApp();
+  const { journey, back, tab, go, plan, bought } = useApp();
   const setToastOffset = useToastOffset();
   const { user } = useAuth();
   const route = current(journey);
   // What the glass tab bar blurs (Android only blurs inside a BlurTargetView).
   const blurTarget = useRef<React.ComponentRef<typeof View>>(null);
   const withTabs = showsTabBar(route);
+  // Phones: the floating glass bar. Tablets and the web: navigation on the left.
+  const { nav, split } = useLayout();
+  const sideNav = withTabs && nav !== 'bar';
+  const bottomBar = withTabs && nav === 'bar';
 
   // Slide forward or back. Tab switches and resets are instant, like a native
   // tab bar: animating them only made every tap feel slow. The incoming screen
@@ -53,8 +58,11 @@ export function Shell() {
     // Shop has a Share/Clear footer and Chat has its message box: float above both.
     const footer = routeName === 'grocery' && plan ? 76 : routeName === 'chat' && plan ? (user ? 72 : 150) : 0;
     // The wrap-up has two stacked footer buttons.
-    setToastOffset(withTabs ? TAB_BAR_SPACE + 6 + footer : routeName === 'wrap' ? 160 : 96);
-  }, [withTabs, routeName, plan, user, setToastOffset]);
+    // (Two-column Shop keeps its Share buttons in the side panel, not a footer.)
+    const below = routeName === 'grocery' && split ? 0 : footer;
+    const bottom = bottomBar ? TAB_BAR_SPACE + 6 + below : withTabs ? below + 24 : routeName === 'wrap' ? 160 : 96;
+    setToastOffset(bottom, sideNav ? NAV_WIDTH[nav] : 0);
+  }, [withTabs, bottomBar, sideNav, nav, split, routeName, plan, user, setToastOffset]);
 
   const toBuy = useMemo(() => {
     if (!plan) return 0;
@@ -63,9 +71,18 @@ export function Shell() {
   }, [plan, bought]);
 
   return (
-    <View style={styles.flex}>
+    <View style={[styles.flex, sideNav && styles.row]}>
+      {sideNav ? (
+        <SideNav
+          variant={nav === 'rail' ? 'rail' : 'sidebar'}
+          active={activeTab(route)}
+          onTab={tab}
+          onNewPlan={() => go({ name: 'planner' })}
+          badges={{ grocery: plan && toBuy > 0 ? toBuy : undefined }}
+        />
+      ) : null}
       {/* The tab bar floats over the screen; screens keep their content and footers clear of it. */}
-      <TabBarSpaceProvider value={withTabs ? TAB_BAR_SPACE : 0}>
+      <TabBarSpaceProvider value={bottomBar ? TAB_BAR_SPACE : 0}>
       <BlurTargetView ref={blurTarget} style={styles.flex}>
       <Animated.View
         key={journey.seq}
@@ -81,11 +98,12 @@ export function Shell() {
       </Animated.View>
       </BlurTargetView>
       </TabBarSpaceProvider>
-      {withTabs ? <TabBar active={activeTab(route)} onTab={tab} badges={{ grocery: plan && toBuy > 0 ? toBuy : undefined }} blurTarget={blurTarget} /> : null}
+      {bottomBar ? <TabBar active={activeTab(route)} onTab={tab} badges={{ grocery: plan && toBuy > 0 ? toBuy : undefined }} blurTarget={blurTarget} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  row: { flexDirection: 'row' },
 });

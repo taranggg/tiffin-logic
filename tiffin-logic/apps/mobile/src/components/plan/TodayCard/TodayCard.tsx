@@ -10,6 +10,7 @@ import { BowlPhoto } from '../../media/BowlPhoto';
 import { PrimaryButton } from '../../buttons/PrimaryButton';
 import { Tap } from '../../primitives/Tap';
 import { MascotSays } from '../../illustrations/Mascot';
+import { useLayout } from '../../../hooks';
 
 const SLOT_SHORT = { breakfast: 'slot.breakfast', lunch: 'slot.lunch', evening_snack: 'slot.evening_snack', dinner: 'slot.dinner' } as const;
 
@@ -21,6 +22,8 @@ const SLOT_SHORT = { breakfast: 'slot.breakfast', lunch: 'slot.lunch', evening_s
 export function TodayCard({ plan, now = new Date() }: { plan: Plan; now?: Date }) {
   const { cooked, cookLog, go } = useApp();
   const { t, lang, display } = useT();
+  // Wide screens: today's meals side by side, like a little menu board.
+  const { split } = useLayout();
   const days = useMemo(() => groupByDay(plan), [plan]);
   const { day, phase } = todayInPlan(plan, now);
   const { meals, next } = todaysMeals(plan.meals, day, cooked);
@@ -45,14 +48,14 @@ export function TodayCard({ plan, now = new Date() }: { plan: Plan; now?: Date }
     <View style={styles.card} testID="today-card">
       <MascotSays mood={next ? 'eating' : 'cheer'} text={text} sub={sub} titleFont={display} size={64} style={{ marginBottom: -space.sm }} />
 
-      <View style={styles.meals}>
+      <View style={[styles.meals, split && styles.mealsRow]}>
         {meals.map((m) => {
           const done = !!cooked[mealKey(m)];
           return (
             <Tap
               key={m.slot}
               onPress={() => go({ name: 'recipe', recipeId: m.recipe_id, servings: m.servings, day: m.day, slot: m.slot })}
-              style={[styles.meal, done && styles.mealDone]}
+              style={[styles.meal, split && styles.mealTile, done && styles.mealDone]}
               scaleTo={0.98}
               accessibilityLabel={`${t(SLOT_SHORT[m.slot])}: ${m.recipe_name}${done ? ', cooked' : ''}`}
               testID={`today-${m.slot}`}
@@ -115,6 +118,8 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.amberMist, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.amberSoft, padding: space.md, gap: space.md, marginBottom: space.lg },
   meals: { gap: space.xs },
   meal: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.white, borderRadius: radius.md, paddingHorizontal: space.sm, paddingVertical: 6 },
+  mealsRow: { flexDirection: 'row', gap: space.sm },
+  mealTile: { flex: 1, minWidth: 0 },
   mealDone: { opacity: 0.7 },
   slot: { ...type.caption, color: colors.inkFaint },
   dish: { fontFamily: font.bodySemi, fontSize: 15, color: colors.ink },

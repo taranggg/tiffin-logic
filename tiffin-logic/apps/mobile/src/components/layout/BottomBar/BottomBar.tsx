@@ -4,11 +4,11 @@ import { colors, space } from '../../../theme';
 import { useLayout } from '../../../hooks';
 
 /** A screen's fixed footer. `bottomSpace`: room left under it for the floating tab bar. */
-export function BottomBar({ children, bottomSpace = 0 }: { children: React.ReactNode; bottomSpace?: number }) {
-  const { contentMax, s } = useLayout();
+export function BottomBar({ children, bottomSpace = 0, maxWidth }: { children: React.ReactNode; bottomSpace?: number; maxWidth?: number }) {
+  const { readMax, gutter } = useLayout();
   return (
     <View style={[styles.bottomBarOuter, bottomSpace ? { paddingBottom: bottomSpace - 8 } : null]}>
-      <View style={[styles.bottomBar, { maxWidth: contentMax, paddingHorizontal: s(space.gutter) }]}>{children}</View>
+      <View style={[styles.bottomBar, { maxWidth: maxWidth ?? readMax, paddingHorizontal: gutter }]}>{children}</View>
     </View>
   );
 }

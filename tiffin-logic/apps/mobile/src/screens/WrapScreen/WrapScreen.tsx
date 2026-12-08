@@ -64,6 +64,7 @@ export function WrapScreen() {
   return (
     <Screen
       testID="screen-wrap"
+      focus
       footer={
         <View style={{ gap: space.sm }}>
           <PrimaryButton title={t('wrap.next')} onPress={() => go({ name: 'planner' })} testID="wrap-next" />

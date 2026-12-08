@@ -13,7 +13,7 @@ import { useLayout } from '../../hooks';
  * Finishing marks the meal cooked in your week, so the journey moves on.
  */
 export function CookScreen({ recipeId, servings, day, slot }: { recipeId: string; servings: number; day?: number; slot?: Slot }) {
-  const { contentMax } = useLayout();
+  const { readMax } = useLayout();
   const { back, markCooked, popTo } = useCook();
   const { notify } = useFeedback();
   const celebrate = useCelebrate();
@@ -64,7 +64,7 @@ export function CookScreen({ recipeId, servings, day, slot }: { recipeId: string
   if (done) {
     return (
       <View style={styles.root} testID="screen-cook-done">
-        <View style={[styles.doneInner, { maxWidth: contentMax - 80 }]}>
+        <View style={[styles.doneInner, { maxWidth: readMax - 80 }]}>
           <View style={styles.doneArt}>
             <HeroSwoosh color={colors.tealSoft} style={{ top: 0, left: -30, right: -30, bottom: 0 }} />
             <BowlPhoto source={dishPhoto({ id: recipe.id, name: recipe.name })} size={150} />
@@ -91,7 +91,7 @@ export function CookScreen({ recipeId, servings, day, slot }: { recipeId: string
 
   return (
     <View style={styles.root} testID="screen-cook">
-      <View style={[styles.inner, { maxWidth: contentMax }]}>
+      <View style={[styles.inner, { maxWidth: readMax }]}>
         <View style={styles.head}>
           <IconButton onPress={back} label="Stop cooking" tone="outline" size={40}>
             <X size={18} color={colors.ink} weight="bold" />

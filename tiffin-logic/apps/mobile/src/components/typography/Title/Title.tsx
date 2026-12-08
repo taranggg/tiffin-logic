@@ -2,7 +2,6 @@ import React from 'react';
 import { type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { Sparkle } from '../../illustrations/Doodles';
 import { space, type as typography } from '../../../theme';
-import { useLayout } from '../../../hooks';
 
 /** Screen title: Fraunces headline, amber sparkle, optional line and illustration. */
 export function Title({
@@ -20,20 +19,16 @@ export function Title({
   size?: 'display' | 'h1';
   style?: StyleProp<ViewStyle>;
 }) {
-  const { scale, s } = useLayout();
-  const base = size === 'display' ? typography.display : typography.h1;
-  const head = scale === 1 ? base : [base, { fontSize: s(base.fontSize), lineHeight: s(base.lineHeight) }];
-  const subSize = scale === 1 ? null : { fontSize: s(typography.body.fontSize), lineHeight: s(typography.body.lineHeight), maxWidth: s(320) };
   return (
     <View style={[styles.titleWrap, style]}>
       <View style={styles.flex}>
         <View style={styles.titleRow}>
-          <Text accessibilityRole="header" style={[head, { flexShrink: 1 }]}>
+          <Text accessibilityRole="header" style={[size === 'display' ? typography.display : typography.h1, { flexShrink: 1 }]}>
             {children}
           </Text>
-          {sparkle ? <Sparkle size={s(20)} style={{ marginLeft: 6, marginTop: -4 }} /> : null}
+          {sparkle ? <Sparkle size={20} style={{ marginLeft: 6, marginTop: -4 }} /> : null}
         </View>
-        {sub ? typeof sub === 'string' ? <Text style={[styles.titleSub, subSize]}>{sub}</Text> : sub : null}
+        {sub ? typeof sub === 'string' ? <Text style={styles.titleSub}>{sub}</Text> : sub : null}
       </View>
       {art ? <View style={styles.titleArt}>{art}</View> : null}
     </View>

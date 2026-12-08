@@ -1,25 +1,45 @@
 /**
- * Screen sizes. The app is designed for phones; tablets and the web reuse the
- * same layouts with a wider column and everything a little larger, so nothing
- * looks lost on a big screen. Phone values are the design's own (scale 1).
+ * Screen sizes. Phones are the design's home. Bigger screens are not a
+ * stretched phone: they keep the same type, colour and shapes, but the
+ * furniture moves to suit the room.
+ *
+ *  - phone   bottom glass tab bar, one column.
+ *  - tablet  a slim navigation rail on the left, one comfortable column
+ *            (two once the window is wide enough, e.g. a landscape iPad).
+ *  - web     a sidebar with the wordmark, and pages that use two columns:
+ *            the main thing on the left, a summary panel beside it.
+ *
+ * Type is never scaled up: a 15 pt body reads the same on a laptop as on a
+ * phone held at arm's length. Width is spent on layout, not on bigger letters.
  */
 export type FormFactor = 'phone' | 'tablet' | 'web';
+export type NavStyle = 'bar' | 'rail' | 'sidebar';
 
 /** Window width (dp / CSS px) at which each form factor starts. */
 export const BREAKPOINTS = { tablet: 600, web: 1024 } as const;
+/** Window width from which pages lay out in two columns. */
+export const SPLIT_MIN = 960;
+
+/** Width of the left navigation on bigger screens. */
+export const NAV_WIDTH = { bar: 0, rail: 88, sidebar: 232 } as const;
 
 export type Layout = {
   formFactor: FormFactor;
-  /** Widest the content column grows. */
-  contentMax: number;
-  /** Multiplier for type, icons, art and spacing. Exactly 1 on phones. */
-  scale: number;
+  nav: NavStyle;
+  /** Two-column pages: main content plus a side panel. */
+  split: boolean;
+  /** Screen margin. */
+  gutter: number;
+  /** Widest a single reading column grows (forms, chat, lists). */
+  readMax: number;
+  /** Widest a two-column page grows. */
+  wideMax: number;
 };
 
-const LAYOUTS: Record<FormFactor, Omit<Layout, 'formFactor'>> = {
-  phone: { contentMax: 560, scale: 1 },
-  tablet: { contentMax: 680, scale: 1.15 },
-  web: { contentMax: 760, scale: 1.1 },
+const LAYOUTS: Record<FormFactor, Omit<Layout, 'formFactor' | 'split'>> = {
+  phone: { nav: 'bar', gutter: 20, readMax: 560, wideMax: 560 },
+  tablet: { nav: 'rail', gutter: 32, readMax: 640, wideMax: 1040 },
+  web: { nav: 'sidebar', gutter: 40, readMax: 680, wideMax: 1120 },
 };
 
 export function formFactorFor(width: number): FormFactor {
@@ -30,10 +50,5 @@ export function formFactorFor(width: number): FormFactor {
 
 export function layoutFor(width: number): Layout {
   const formFactor = formFactorFor(width);
-  return { formFactor, ...LAYOUTS[formFactor] };
-}
-
-/** Scales a size, rounded to a half point so text and lines stay crisp. */
-export function scaled(n: number, scale: number): number {
-  return scale === 1 ? n : Math.round(n * scale * 2) / 2;
+  return { formFactor, split: width >= SPLIT_MIN, ...LAYOUTS[formFactor] };
 }

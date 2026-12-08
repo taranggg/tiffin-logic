@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formFactorFor, layoutFor, scaled } from '../src/logic/responsive';
+import { formFactorFor, layoutFor } from '../src/logic/responsive';
 
 describe('responsive layout', () => {
   it('splits widths into phone, tablet and web', () => {
@@ -14,15 +14,21 @@ describe('responsive layout', () => {
 
   it('leaves phones exactly as designed', () => {
     const phone = layoutFor(390);
-    expect(phone.scale).toBe(1);
-    expect(phone.contentMax).toBe(560);
-    expect(scaled(15, phone.scale)).toBe(15);
+    expect(phone.nav).toBe('bar');
+    expect(phone.split).toBe(false);
+    expect(phone.gutter).toBe(20);
+    expect(phone.readMax).toBe(560);
   });
 
-  it('grows the column and sizes on bigger screens', () => {
-    expect(layoutFor(820).contentMax).toBeGreaterThan(560);
-    expect(layoutFor(1440).contentMax).toBeGreaterThan(layoutFor(820).contentMax);
-    expect(scaled(40, 1.15)).toBe(46);
-    expect(scaled(15, 1.1)).toBe(16.5);
+  it('moves navigation to the side on bigger screens', () => {
+    expect(layoutFor(820).nav).toBe('rail');
+    expect(layoutFor(1440).nav).toBe('sidebar');
+  });
+
+  it('uses two columns only when there is room for them', () => {
+    expect(layoutFor(820).split).toBe(false); // iPad portrait: one column
+    expect(layoutFor(1180).split).toBe(true); // iPad landscape
+    expect(layoutFor(1440).split).toBe(true);
+    expect(layoutFor(1440).wideMax).toBeGreaterThan(layoutFor(1440).readMax);
   });
 });

@@ -305,7 +305,7 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
   /* ------------------------------- screen -------------------------------- */
 
   return (
-    <Screen footer={footer} testID="screen-planner">
+    <Screen footer={footer} focus testID="screen-planner">
       <View style={styles.top}>
         <View style={{ marginLeft: -10 }}>
           <IconButton onPress={goBack} label={step === 0 ? 'Go back' : 'Previous question'} testID="back">

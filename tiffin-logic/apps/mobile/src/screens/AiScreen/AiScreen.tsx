@@ -63,7 +63,7 @@ const clock = (d: Date) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minu
  * assistant never supplies a number.
  */
 export function AiScreen() {
-  const { contentMax } = useLayout();
+  const { readMax } = useLayout();
   const { plan, setPlan, go, tab, setPantry, prices, settings } = useApp();
   const { user } = useAuth();
   const plus = usePlus();
@@ -197,7 +197,7 @@ export function AiScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined} testID="screen-chat">
-      <View style={[styles.inner, { maxWidth: contentMax }]}>
+      <View style={[styles.inner, { maxWidth: readMax }]}>
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headIcon}>

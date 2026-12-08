@@ -32,8 +32,11 @@ export function useFeedback(): FeedbackApi {
   return useContext(FeedbackContext);
 }
 
-/** Lets the shell lift toasts above the tab bar. */
-const OffsetContext = createContext<(px: number) => void>(() => undefined);
+/**
+ * Lets the shell lift toasts above the tab bar, and (on big screens) shift
+ * them right of the side navigation so they centre on the page, not the window.
+ */
+const OffsetContext = createContext<(bottom: number, left?: number) => void>(() => undefined);
 export function useToastOffset() {
   return useContext(OffsetContext);
 }
@@ -42,7 +45,8 @@ const VISIBLE_MS = 2600;
 
 export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const [queue, setQueue] = useState<Note[]>([]);
-  const [offset, setOffset] = useState(24);
+  const [offset, setOffsetState] = useState({ bottom: 24, left: 0 });
+  const setOffset = useCallback((bottom: number, left = 0) => setOffsetState((o) => (o.bottom === bottom && o.left === left ? o : { bottom, left })), []);
   const seq = useRef(0);
 
   const notify = useCallback((message: string, tone: Tone = 'success') => {
@@ -60,7 +64,7 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
     <FeedbackContext.Provider value={api}>
       <OffsetContext.Provider value={setOffset}>
         {children}
-        <View pointerEvents="box-none" style={[styles.host, { bottom: offset }]}>
+        <View pointerEvents="box-none" style={[styles.host, { bottom: offset.bottom, left: offset.left }]}>
           {head ? <ToastView key={head.id} note={head} onDone={() => dismiss(head.id)} /> : null}
         </View>
       </OffsetContext.Provider>
@@ -93,7 +97,7 @@ function ToneIcon({ tone }: { tone: Tone }) {
 }
 
 function ToastView({ note, onDone }: { note: Note; onDone: () => void }) {
-  const { contentMax } = useLayout();
+  const { readMax } = useLayout();
   const v = useRef(new Animated.Value(0)).current;
   const native = Platform.OS !== 'web';
 
@@ -115,7 +119,7 @@ function ToastView({ note, onDone }: { note: Note; onDone: () => void }) {
       testID="toast"
       style={[
         styles.toast,
-        { maxWidth: contentMax - 40 },
+        { maxWidth: readMax - 40 },
         { backgroundColor: t.bg, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] },
       ]}
     >

@@ -7,12 +7,13 @@ import { BlurView } from 'expo-blur';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import type { TabName } from '../../../logic';
 import { CalendarBlank, ChatCircleDots, Jar, ShoppingCart, User } from '../../../constants';
-import { colors, font, CONTENT_MAX } from '../../../theme';
+import { colors, font } from '../../../theme';
 import { haptic } from '../../../services';
 import { useT } from '../../../i18n';
 import { useReducedMotion } from '../../../hooks';
 
-const ITEMS: Array<{ tab: TabName; label: string; Icon: typeof CalendarBlank }> = [
+/** The five tabs, shared by the phone tab bar and the side navigation. */
+export const TAB_ITEMS: Array<{ tab: TabName; label: string; Icon: typeof CalendarBlank }> = [
   { tab: 'week', label: 'Week', Icon: CalendarBlank },
   { tab: 'grocery', label: 'Shop', Icon: ShoppingCart },
   { tab: 'chat', label: 'Chat', Icon: ChatCircleDots },
@@ -56,10 +57,10 @@ export function TabBar({
 }) {
   const { t } = useT();
   const reduced = useReducedMotion();
-  const activeIndex = Math.max(0, ITEMS.findIndex((i) => i.tab === active));
+  const activeIndex = Math.max(0, TAB_ITEMS.findIndex((i) => i.tab === active));
 
   const [width, setWidth] = useState(0);
-  const itemW = width / ITEMS.length;
+  const itemW = width / TAB_ITEMS.length;
   const barRef = useRef<RNView>(null);
   const barX = useRef(0);
 
@@ -111,7 +112,7 @@ export function TabBar({
         onPanResponderMove: (_, g) => {
           const w = latest.current.itemW;
           if (!w) return;
-          const p = clamp((g.moveX - barX.current) / w - 0.5, 0, ITEMS.length - 1);
+          const p = clamp((g.moveX - barX.current) / w - 0.5, 0, TAB_ITEMS.length - 1);
           pos.setValue(p);
           const near = Math.round(p);
           if (near !== hovered.current) {
@@ -124,7 +125,7 @@ export function TabBar({
           setLift(false);
           const i = hovered.current;
           slideTo(i);
-          if (i !== latest.current.activeIndex) latest.current.onTab(ITEMS[i].tab);
+          if (i !== latest.current.activeIndex) latest.current.onTab(TAB_ITEMS[i].tab);
         },
         onPanResponderTerminate: () => {
           dragging.current = false;
@@ -186,7 +187,7 @@ export function TabBar({
                 <View style={styles.lensGlow} />
               </Animated.View>
             ) : null}
-            {ITEMS.map(({ tab, label, Icon }, i) => {
+            {TAB_ITEMS.map(({ tab, label, Icon }, i) => {
               const on = active === tab;
               // Magnification: full size right under the lens, easing off one tab away.
               const mag = pos.interpolate({ inputRange: [i - 1, i, i + 1], outputRange: [0, 1, 0], extrapolate: 'clamp' });
@@ -239,7 +240,7 @@ const styles = StyleSheet.create({
   dock: { position: 'absolute', left: 0, right: 0, bottom: GAP, paddingHorizontal: 14, alignItems: 'center' },
   shadow: {
     width: '100%',
-    maxWidth: CONTENT_MAX - 28,
+    maxWidth: 532,
     borderRadius: R,
     boxShadow: '0px 10px 28px rgba(1, 22, 39, 0.16), 0px 2px 6px rgba(1, 22, 39, 0.08)',
   },

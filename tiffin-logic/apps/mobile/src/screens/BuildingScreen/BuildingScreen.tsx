@@ -18,7 +18,7 @@ import { useLayout } from '../../hooks';
  * a calm retry instead of a dead end.
  */
 export function BuildingScreen() {
-  const { contentMax } = useLayout();
+  const { readMax } = useLayout();
   const { draft, pantry, prices, setPlan, reset, back, sampleNext, markSample } = useApp();
   const celebrate = useCelebrate();
   const { notify } = useFeedback();
@@ -94,7 +94,7 @@ export function BuildingScreen() {
     return (
       <View style={styles.root} testID="screen-building-error">
         <ErrorState error={error} context="plan" onRetry={() => setAttempt((a) => a + 1)} art={<Mascot mood="oops" size={110} />} />
-        <View style={[styles.errorFoot, { maxWidth: contentMax - 80 }]}>
+        <View style={[styles.errorFoot, { maxWidth: readMax - 80 }]}>
           <SecondaryButton title="Change my answers" onPress={back} tone="ink" />
         </View>
       </View>
@@ -105,7 +105,7 @@ export function BuildingScreen() {
 
   return (
     <View style={styles.root} testID="screen-building" accessibilityLiveRegion="polite">
-      <View style={[styles.inner, { maxWidth: contentMax - 80 }]}>
+      <View style={[styles.inner, { maxWidth: readMax - 80 }]}>
         <View style={styles.art}>
           <Mascot mood={complete ? 'cheer' : 'planning'} size={130} testID="building-mascot" />
           {!complete ? <FoodLoader size={84} /> : null}

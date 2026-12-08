@@ -114,6 +114,25 @@ Feedback   useFeedback().notify(message, tone): a single queued toast
 Art        BrushShape, Sparkle, Squiggle, BowlPhoto, food clip-art
 ```
 
+### Tablets and the web
+
+Bigger screens are not a stretched phone. They keep the same type sizes,
+colours, shapes and art, but the layout changes (`src/logic/responsive.ts`,
+`useLayout()`):
+
+| Width | Navigation | Pages |
+| --- | --- | --- |
+| < 600 (phone) | floating glass tab bar | one column, as designed |
+| 600 to 1023 (tablet) | `SideNav` rail: icon over label | one reading column (640) |
+| 1024 and up (web) | `SideNav` sidebar with the wordmark | as tablet |
+| 960 and up | | two columns via `Columns`: Week (days + money panel), Shop (receipt + tools), Recipe (photo card + method), Me (settings + history), Welcome (copy + art) |
+
+- `Screen wide` lets a two-column page grow to `wideMax`.
+- `Screen focus` turns a step-by-step flow (planner, sign in, wrap-up) into a
+  centred card with its footer inside.
+- `Sheet` becomes a centred dialog.
+- Red buttons are capped at 420 wide.
+
 `Tap` puts layout styles (flex, width, margins) on the pressable and visual
 styles on the animated inner view. That way `style={{ flex: 1 }}` on a button
 works in a row.

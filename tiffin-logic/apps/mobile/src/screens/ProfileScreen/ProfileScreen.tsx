@@ -3,10 +3,47 @@ import { StyleSheet, Text, View } from 'react-native';
 import { api, type Plan } from '../../api';
 import { useApp, useAuth, useBusy, useFeedback, usePlus } from '../../providers';
 import { clearGuestPlans, detectArea, favouriteIds, locationAllowed, pendingGuestPlans } from '../../services';
-import { Above, Avatar, Banner, BowlPhoto, BrushShape, Sparkle, WavyRule, ErrorNote, IconButton, PrimaryButton, Screen, SecondaryButton, SectionHead, Sheet, Tap, TextLink, Toggle, TopBar } from '../../components';
-import { food, ArrowsClockwise, Bell, CaretRight, CookingPot, Crown, Heart, Jar, Leaf, MapPin, SignIn, SignOut, Translate, Trash, Users } from '../../constants';
+import {
+  Above,
+  Avatar,
+  Columns,
+  Banner,
+  BowlPhoto,
+  BrushShape,
+  Sparkle,
+  WavyRule,
+  ErrorNote,
+  IconButton,
+  PrimaryButton,
+  Screen,
+  SecondaryButton,
+  SectionHead,
+  Sheet,
+  Tap,
+  TextLink,
+  Toggle,
+  TopBar,
+} from '../../components';
+import {
+  food,
+  ArrowsClockwise,
+  Bell,
+  CaretRight,
+  CookingPot,
+  Crown,
+  Heart,
+  Jar,
+  Leaf,
+  MapPin,
+  SignIn,
+  SignOut,
+  Translate,
+  Trash,
+  Users,
+} from '../../constants';
 import { GOAL_LABEL, SHORT_APPLIANCE, dateRange, dietsLabel, dietsOf, displayName, rupees } from '../../utils';
 import { colors, font, radius, space, type } from '../../theme';
+import { useLayout } from '../../hooks';
 
 /** 08 · Profile & history — "Make next week easier." */
 export function ProfileScreen() {
@@ -25,6 +62,7 @@ export function ProfileScreen() {
   const [locating, setLocating] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const requestSeq = useRef(0);
+  const { split } = useLayout();
 
   const load = useCallback(async () => {
     const mine = ++requestSeq.current;
@@ -136,10 +174,10 @@ export function ProfileScreen() {
   const kitchen = appliances.length > 0 ? appliances.map((a) => SHORT_APPLIANCE[a] ?? a).join(', ') : 'Not set yet';
   const pantryCount = Object.keys(pantry).length;
 
-  return (
-    <Screen testID="screen-profile">
-      <TopBar />
-
+  // The page in pieces. Wide screens: you and your settings on the left,
+  // the history of your weeks given the main column.
+  const whoBlock = (
+    <>
       {/* Identity */}
       <View style={styles.identity}>
         <Avatar name={user ? name : 'Guest'} size={76} />
@@ -152,12 +190,20 @@ export function ProfileScreen() {
             disabled={locating}
             style={styles.tagRow}
             scaleTo={0.96}
-            accessibilityLabel={settings.area ? `Your area: ${settings.area.city}. Tap to update from your location` : 'Use my current location'}
+            accessibilityLabel={
+              settings.area
+                ? `Your area: ${settings.area.city}. Tap to update from your location`
+                : 'Use my current location'
+            }
             testID="profile-location"
           >
             <MapPin size={16} color={colors.red} weight={settings.area ? 'fill' : 'bold'} />
             <Text style={[styles.tag, !settings.area && styles.tagAction]} numberOfLines={1}>
-              {locating ? 'Finding you…' : settings.area ? [settings.area.city, settings.area.region].filter(Boolean).join(', ') : 'Use my location'}
+              {locating
+                ? 'Finding you…'
+                : settings.area
+                  ? [settings.area.city, settings.area.region].filter(Boolean).join(', ')
+                  : 'Use my location'}
             </Text>
           </Tap>
           <View style={styles.tagRow}>
@@ -173,7 +219,13 @@ export function ProfileScreen() {
       <WavyRule style={{ marginVertical: space.md }} />
 
       {!user ? (
-        <Tap onPress={() => go({ name: 'signin', reason: 'save' })} style={styles.signInCard} scaleTo={0.98} accessibilityLabel="Sign in to save your plans" testID="profile-signin">
+        <Tap
+          onPress={() => go({ name: 'signin', reason: 'save' })}
+          style={styles.signInCard}
+          scaleTo={0.98}
+          accessibilityLabel="Sign in to save your plans"
+          testID="profile-signin"
+        >
           <SignIn size={22} color={colors.ink} weight="bold" />
           <View style={{ flex: 1 }}>
             <Text style={styles.signInTitle}>Save your plans</Text>
@@ -186,18 +238,38 @@ export function ProfileScreen() {
       <SettingRow
         icon={<Users size={22} color={colors.ink} />}
         label="My household"
-        value={!user ? 'Sign in' : members === null ? '' : members === 0 ? 'Set up' : `${members} ${members === 1 ? 'member' : 'members'}`}
+        value={
+          !user
+            ? 'Sign in'
+            : members === null
+              ? ''
+              : members === 0
+                ? 'Set up'
+                : `${members} ${members === 1 ? 'member' : 'members'}`
+        }
         loading={!!user && members === null}
         onPress={() => go({ name: 'household' })}
       />
-      <SettingRow icon={<CookingPot size={22} color={colors.ink} />} label="My kitchen" value={kitchen} onPress={() => go({ name: 'planner', step: 'kitchen' })} />
+      <SettingRow
+        icon={<CookingPot size={22} color={colors.ink} />}
+        label="My kitchen"
+        value={kitchen}
+        onPress={() => go({ name: 'planner', step: 'kitchen' })}
+      />
       <SettingRow
         icon={<Heart size={22} color={colors.ink} />}
         label="Favourites"
-        value={favCount === null ? '' : favCount === 0 ? 'None yet' : `${favCount} ${favCount === 1 ? 'dish' : 'dishes'}`}
+        value={
+          favCount === null ? '' : favCount === 0 ? 'None yet' : `${favCount} ${favCount === 1 ? 'dish' : 'dishes'}`
+        }
         onPress={() => go({ name: 'favourites' })}
       />
-      <SettingRow icon={<Jar size={22} color={colors.ink} />} label="My pantry" value={pantryCount === 0 ? 'Add items' : `${pantryCount} ${pantryCount === 1 ? 'item' : 'items'}`} onPress={() => tab('pantry')} />
+      <SettingRow
+        icon={<Jar size={22} color={colors.ink} />}
+        label="My pantry"
+        value={pantryCount === 0 ? 'Add items' : `${pantryCount} ${pantryCount === 1 ? 'item' : 'items'}`}
+        onPress={() => tab('pantry')}
+      />
       <View style={styles.setting}>
         <Bell size={22} color={colors.ink} />
         <Text style={[styles.settingLabel, { flex: 1 }]}>Reminders from Tiffin Buddy</Text>
@@ -205,21 +277,35 @@ export function ProfileScreen() {
           value={settings.reminders}
           onChange={(v) => {
             setSettings({ ...settings, reminders: v });
-            notify(v ? 'Tiffin Buddy will remind you at 8 am with the menu and at 8 pm about prep' : 'Reminders turned off', v ? 'success' : 'info');
+            notify(
+              v ? 'Tiffin Buddy will remind you at 8 am with the menu and at 8 pm about prep' : 'Reminders turned off',
+              v ? 'success' : 'info',
+            );
           }}
           label="Cooking reminders from Tiffin Buddy"
           testID="reminders"
         />
       </View>
-
+    </>
+  );
+  const historyBlock = (
+    <>
       {/* History */}
-      <SectionHead style={{ marginTop: space.xl }}>My plans</SectionHead>
+      <SectionHead style={{ marginTop: split ? space.sm : space.xl }}>My plans</SectionHead>
 
-      {claimed > 0 ? <Banner tone="success" message={`${claimed} plan${claimed > 1 ? 's' : ''} from before you signed in ${claimed > 1 ? 'are' : 'is'} now saved here.`} style={{ marginBottom: space.md }} onClose={() => setClaimed(0)} /> : null}
+      {claimed > 0 ? (
+        <Banner
+          tone="success"
+          message={`${claimed} plan${claimed > 1 ? 's' : ''} from before you signed in ${claimed > 1 ? 'are' : 'is'} now saved here.`}
+          style={{ marginBottom: space.md }}
+          onClose={() => setClaimed(0)}
+        />
+      ) : null}
       {error ? <ErrorNote error={error} context="history" onRetry={() => void load()} /> : null}
       {user && plans && plus.entitlements?.limits.saved_plans != null ? (
         <Text style={styles.planCap}>
-          {plans.filter((p) => p.user_id === user.id).length} of {plus.entitlements.limits.saved_plans} saved weeks on the free plan.{' '}
+          {plans.filter((p) => p.user_id === user.id).length} of {plus.entitlements.limits.saved_plans} saved weeks on
+          the free plan.{' '}
           <Text style={styles.planCapLink} onPress={() => go({ name: 'plus', feature: 'unlimited_history' })}>
             Keep them all with Plus
           </Text>
@@ -230,7 +316,9 @@ export function ProfileScreen() {
         <View style={styles.empty}>
           <BowlPhoto source={food.khichdi} size={60} />
           <Text style={styles.emptyText}>
-            {user ? 'Your first plan will show up here as soon as you build it.' : 'Plans you build after signing in show up here, ready to repeat.'}
+            {user
+              ? 'Your first plan will show up here as soon as you build it.'
+              : 'Plans you build after signing in show up here, ready to repeat.'}
           </Text>
         </View>
       ) : null}
@@ -245,10 +333,15 @@ export function ProfileScreen() {
               <View style={[styles.railLine, index === 0 && { top: '50%' }, last && { bottom: '50%' }]} />
               <View style={[styles.node, isCurrent && styles.nodeCurrent]} />
             </View>
-            <Tap onPress={() => open(p)} style={styles.planMain} scaleTo={0.98} accessibilityLabel={`Open plan ${range}`}>
+            <Tap
+              onPress={() => open(p)}
+              style={styles.planMain}
+              scaleTo={0.98}
+              accessibilityLabel={`Open plan ${range}`}
+            >
               <Text style={styles.planRange}>
                 {range}
-                {isCurrent ? <Text style={styles.current}>  Open now</Text> : null}
+                {isCurrent ? <Text style={styles.current}> Open now</Text> : null}
               </Text>
               <Text style={styles.planMeta}>
                 <Text style={styles.planCost}>{rupees(p.budget.total_eaten_cost_inr)}</Text>
@@ -256,19 +349,39 @@ export function ProfileScreen() {
                 {GOAL_LABEL[p.input.goal ?? 'balanced']} · {dietsLabel(dietsOf(p.input))}
               </Text>
             </Tap>
-            <Tap onPress={() => repeat(p)} style={styles.repeat} scaleTo={0.9} accessibilityLabel={`Repeat plan ${range}`} disabled={busyId === p.id}>
+            <Tap
+              onPress={() => repeat(p)}
+              style={styles.repeat}
+              scaleTo={0.9}
+              accessibilityLabel={`Repeat plan ${range}`}
+              disabled={busyId === p.id}
+            >
               <Text style={styles.repeatText}>Repeat</Text>
               <ArrowsClockwise size={14} color={colors.ink} weight="bold" />
             </Tap>
-            <IconButton onPress={() => setConfirm(p)} label={`Remove plan ${range}`} size={34} disabled={busyId === p.id}>
+            <IconButton
+              onPress={() => setConfirm(p)}
+              label={`Remove plan ${range}`}
+              size={34}
+              disabled={busyId === p.id}
+            >
               <Trash size={17} color={colors.inkFaint} weight="bold" />
             </IconButton>
           </View>
         );
       })}
-
+    </>
+  );
+  const extrasBlock = (
+    <>
       {/* Plus */}
-      <Tap onPress={() => go({ name: 'plus' })} style={styles.plus} scaleTo={0.98} accessibilityLabel={plus.isPlus ? 'Tiffin Logic Plus, active' : 'Get Tiffin Logic Plus'} testID="profile-plus">
+      <Tap
+        onPress={() => go({ name: 'plus' })}
+        style={styles.plus}
+        scaleTo={0.98}
+        accessibilityLabel={plus.isPlus ? 'Tiffin Logic Plus, active' : 'Get Tiffin Logic Plus'}
+        testID="profile-plus"
+      >
         <BrushShape color={colors.amberSoft} variant={2} />
         <Sparkle size={22} style={{ position: 'absolute', right: 6, top: -12 }} />
         <Above>
@@ -314,25 +427,75 @@ export function ProfileScreen() {
           />
         </View>
       ) : null}
+    </>
+  );
+
+  return (
+    <Screen testID="screen-profile" wide>
+      <TopBar />
+      {split ? (
+        <Columns
+          asideSide="left"
+          asideWidth={380}
+          aside={
+            <>
+              {whoBlock}
+              {extrasBlock}
+            </>
+          }
+        >
+          {historyBlock}
+        </Columns>
+      ) : (
+        <>
+          {whoBlock}
+          {historyBlock}
+          {extrasBlock}
+        </>
+      )}
 
       {/* Delete confirmation */}
       <Sheet visible={!!confirm} onClose={() => setConfirm(null)} title="Remove this plan?">
         <Text style={styles.confirmBody}>
-          {confirm ? `${dateRange(confirm.created_at, confirm.input.duration_days)} will be removed from your history. This cannot be undone.` : ''}
+          {confirm
+            ? `${dateRange(confirm.created_at, confirm.input.duration_days)} will be removed from your history. This cannot be undone.`
+            : ''}
         </Text>
         <View style={{ gap: space.sm, marginTop: space.lg }}>
-          <SecondaryButton title="Yes, remove it" tone="red" onPress={() => confirm && void remove(confirm)} icon={<Trash size={18} color={colors.redDark} weight="bold" />} testID="confirm-remove" />
+          <SecondaryButton
+            title="Yes, remove it"
+            tone="red"
+            onPress={() => confirm && void remove(confirm)}
+            icon={<Trash size={18} color={colors.redDark} weight="bold" />}
+            testID="confirm-remove"
+          />
           <TextLink title="Keep it" onPress={() => setConfirm(null)} />
         </View>
       </Sheet>
-
     </Screen>
   );
 }
 
-function SettingRow({ icon, label, value, onPress, loading }: { icon: React.ReactNode; label: string; value: string; onPress: () => void; loading?: boolean }) {
+function SettingRow({
+  icon,
+  label,
+  value,
+  onPress,
+  loading,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  onPress: () => void;
+  loading?: boolean;
+}) {
   return (
-    <Tap onPress={onPress} scaleTo={0.98} style={[styles.setting, styles.settingRule]} accessibilityLabel={`${label}: ${value}`}>
+    <Tap
+      onPress={onPress}
+      scaleTo={0.98}
+      style={[styles.setting, styles.settingRule]}
+      accessibilityLabel={`${label}: ${value}`}
+    >
       {icon}
       <Text style={styles.settingLabel}>{label}</Text>
       <Text style={styles.settingValue} numberOfLines={1}>
@@ -350,7 +513,15 @@ const styles = StyleSheet.create({
   tag: { fontFamily: font.bodyMedium, fontSize: 14.5, color: colors.ink },
   tagDivider: { width: 1, height: 16, backgroundColor: colors.line, marginHorizontal: 6 },
 
-  signInCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.amberMist, borderRadius: radius.md, padding: space.md, marginBottom: space.sm },
+  signInCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: colors.amberMist,
+    borderRadius: radius.md,
+    padding: space.md,
+    marginBottom: space.sm,
+  },
   signInTitle: { fontFamily: font.bodyBold, fontSize: 15, color: colors.ink },
   signInBody: { ...type.caption, color: colors.inkSoft },
 
@@ -365,17 +536,39 @@ const styles = StyleSheet.create({
   timelineRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 64 },
   rail: { width: 18, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   railLine: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: colors.ink },
-  node: { width: 14, height: 14, borderRadius: 7, borderWidth: 2.4, borderColor: colors.ink, backgroundColor: colors.paper },
+  node: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2.4,
+    borderColor: colors.ink,
+    backgroundColor: colors.paper,
+  },
   nodeCurrent: { backgroundColor: colors.red, borderColor: colors.red },
   planMain: { flex: 1, paddingVertical: 10 },
   planRange: { fontFamily: font.bodyBold, fontSize: 15.5, color: colors.ink },
   current: { fontFamily: font.bodySemi, fontSize: 12, color: colors.red },
   planMeta: { ...type.caption, color: colors.inkSoft, marginTop: 1 },
   planCost: { fontFamily: font.bodyBold, color: colors.ink },
-  repeat: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.tealSoft, borderRadius: radius.pill, paddingHorizontal: space.md, height: 32 },
+  repeat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.tealSoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+    height: 32,
+  },
   repeatText: { fontFamily: font.bodySemi, fontSize: 13, color: colors.ink },
 
-  plus: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: 22, paddingVertical: 20, marginTop: space.xl },
+  plus: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: 22,
+    paddingVertical: 20,
+    marginTop: space.xl,
+  },
   planCap: { ...type.caption, marginBottom: space.sm },
   planCapLink: { fontFamily: font.bodyBold, color: colors.amberDark },
   plusTitle: { fontFamily: font.displayBold, fontSize: 17, color: colors.ink },
@@ -383,7 +576,13 @@ const styles = StyleSheet.create({
 
   confirmBody: { ...type.body },
   tagAction: { color: colors.redDark, textDecorationLine: 'underline' },
-  account: { marginTop: space.xxl, paddingTop: space.lg, borderTopWidth: 1, borderTopColor: colors.line, gap: space.md },
+  account: {
+    marginTop: space.xxl,
+    paddingTop: space.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.line,
+    gap: space.md,
+  },
   accountWho: { ...type.small },
   accountEmail: { fontFamily: font.bodySemi, color: colors.ink },
 });

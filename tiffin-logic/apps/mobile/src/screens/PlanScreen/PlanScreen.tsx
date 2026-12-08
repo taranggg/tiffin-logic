@@ -2,12 +2,48 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Meal } from '../../api';
 import { useApp, useFeedback } from '../../providers';
-import { Banner, Blob, Sparkle, WavyRule, BowlPhoto, Empty, FadeIn, IconButton, Mascot, MascotSays, Pot, PrimaryButton, ProgressBar, Screen, SectionHead, Sheet, Tap, Title, TopBar, TodayCard } from '../../components';
+import {
+  Banner,
+  Blob,
+  Columns,
+  Sparkle,
+  WavyRule,
+  BowlPhoto,
+  Empty,
+  FadeIn,
+  IconButton,
+  Mascot,
+  MascotSays,
+  Pot,
+  PrimaryButton,
+  ProgressBar,
+  Screen,
+  SectionHead,
+  Sheet,
+  Tap,
+  Title,
+  TopBar,
+  TodayCard,
+} from '../../components';
 import { useT } from '../../i18n';
-import { dishPhoto, ArrowRight, ArrowsLeftRight, BowlFood, CaretRight, Check, CheckCircle, CookingPot, Fire, PencilSimple, ShoppingCart, User } from '../../constants';
+import {
+  dishPhoto,
+  ArrowRight,
+  ArrowsLeftRight,
+  BowlFood,
+  CaretRight,
+  Check,
+  CheckCircle,
+  CookingPot,
+  Fire,
+  PencilSimple,
+  ShoppingCart,
+  User,
+} from '../../constants';
 import { GOAL_LABEL, SLOT_LABEL, dietsLabel, dietsOf, rupees } from '../../utils';
 import { budgetUsedPercent, dailyAverages, grocerySections, groupByDay, mealKey, nextMeal } from '../../logic';
 import { colors, font, radius, space, type } from '../../theme';
+import { useLayout } from '../../hooks';
 
 /** 03 · Weekly plan — "A week of meals at a glance", plus what to do next. */
 export function PlanScreen() {
@@ -15,6 +51,7 @@ export function PlanScreen() {
   const { t, display } = useT();
   const { notify } = useFeedback();
   const [openDay, setOpenDay] = useState<number | null>(null);
+  const { split } = useLayout();
 
   const days = useMemo(() => (plan ? groupByDay(plan) : []), [plan]);
   const toBuy = useMemo(() => (plan ? grocerySections(plan.grocery_list).flatMap((s) => s.items) : []), [plan]);
@@ -57,29 +94,32 @@ export function PlanScreen() {
     notify(on ? `${meal.recipe_name} marked as cooked` : 'Marked as not cooked yet', on ? 'success' : 'info');
   };
 
-  return (
-    <Screen testID="screen-week">
-      <TopBar
-        right={
-          <View style={{ flexDirection: 'row', marginRight: -8 }}>
-            <IconButton onPress={() => go({ name: 'planner', step: 'review' })} label="Edit plan answers" testID="edit-plan">
-              <PencilSimple size={22} color={colors.ink} weight="bold" />
-            </IconButton>
-          </View>
-        }
-      />
-
-      <Title sub={sub}>{title}</Title>
-
+  // The page in pieces: phones stack them, wide screens lay them out in two columns.
+  const sampleBlock = (
+    <>
       {isSample ? (
         <View style={styles.sample} testID="sample-banner">
-          <MascotSays mood="planning" text={t('sample.title')} sub={t('sample.body')} titleFont={display} size={58} tone="teal" style={{ marginBottom: -space.md }} />
-          <PrimaryButton title={t('sample.cta')} onPress={() => go({ name: 'planner' })} compact testID="sample-make-mine" />
+          <MascotSays
+            mood="planning"
+            text={t('sample.title')}
+            sub={t('sample.body')}
+            titleFont={display}
+            size={58}
+            tone="teal"
+            style={{ marginBottom: -space.md }}
+          />
+          <PrimaryButton
+            title={t('sample.cta')}
+            onPress={() => go({ name: 'planner' })}
+            compact
+            testID="sample-make-mine"
+          />
         </View>
       ) : null}
-
-      <TodayCard plan={plan} />
-
+    </>
+  );
+  const moneyBlock = (
+    <>
       {/* Money first */}
       <FadeIn>
         <View style={styles.moneyRow}>
@@ -87,22 +127,39 @@ export function PlanScreen() {
             <Text style={styles.money} testID="plan-spend">
               {rupees(spent)} <Text style={styles.moneyOf}>of {rupees(limit)}</Text>
             </Text>
-            <ProgressBar value={budgetUsedPercent(spent, limit)} color={budget.fits_budget ? colors.teal : colors.red} style={{ marginTop: space.sm }} />
+            <ProgressBar
+              value={budgetUsedPercent(spent, limit)}
+              color={budget.fits_budget ? colors.teal : colors.red}
+              style={{ marginTop: space.sm }}
+            />
           </View>
           <View style={[styles.leftPill, { backgroundColor: budget.fits_budget ? colors.tealSoft : colors.redSoft }]}>
             <Text style={[styles.leftText, { color: budget.fits_budget ? colors.ink : colors.redDark }]}>
-              {budget.fits_budget ? `${rupees(budget.money_left_inr)} left` : `${rupees(Math.abs(budget.gap_inr))} over`}
+              {budget.fits_budget
+                ? `${rupees(budget.money_left_inr)} left`
+                : `${rupees(Math.abs(budget.gap_inr))} over`}
             </Text>
           </View>
         </View>
 
         <View style={styles.stats}>
           <Stat icon={<BowlFood size={22} color={colors.ink} />} value={`~${avg.protein} g`} label="protein/day" />
-          <Stat icon={<Fire size={22} color={colors.red} />} value={`~${avg.kcal.toLocaleString('en-IN')}`} label="kcal/day" />
-          <Stat icon={<User size={22} color={colors.ink} />} value={`${people}`} label={people === 1 ? 'person' : 'people'} />
+          <Stat
+            icon={<Fire size={22} color={colors.red} />}
+            value={`~${avg.kcal.toLocaleString('en-IN')}`}
+            label="kcal/day"
+          />
+          <Stat
+            icon={<User size={22} color={colors.ink} />}
+            value={`${people}`}
+            label={people === 1 ? 'person' : 'people'}
+          />
         </View>
       </FadeIn>
-
+    </>
+  );
+  const warnBlock = (
+    <>
       {budget.warnings.length > 0 ? (
         <Banner
           tone={budget.fits_budget ? 'warning' : 'error'}
@@ -112,33 +169,62 @@ export function PlanScreen() {
           onAction={budget.fits_budget ? undefined : () => tab('chat')}
         />
       ) : null}
-
+    </>
+  );
+  const journeyBlock = (
+    <>
       {/* What's next — the journey from plan to plate */}
       <FadeIn delay={80}>
         <View style={styles.journey} testID="journey-card">
           <View style={styles.journeySteps}>
             <JourneyStep label="Plan" done detail="Ready" />
             <View style={[styles.journeyLine, styles.journeyLineDone]} />
-            <JourneyStep label="Shop" done={shoppingLeft === 0} active={shoppingLeft > 0} detail={`${boughtCount}/${toBuy.length}`} />
+            <JourneyStep
+              label="Shop"
+              done={shoppingLeft === 0}
+              active={shoppingLeft > 0}
+              detail={`${boughtCount}/${toBuy.length}`}
+            />
             <View style={[styles.journeyLine, shoppingLeft === 0 && styles.journeyLineDone]} />
-            <JourneyStep label="Cook" done={cookedCount === plan.meals.length} active={shoppingLeft === 0} detail={`${cookedCount}/${plan.meals.length}`} />
+            <JourneyStep
+              label="Cook"
+              done={cookedCount === plan.meals.length}
+              active={shoppingLeft === 0}
+              detail={`${cookedCount}/${plan.meals.length}`}
+            />
           </View>
           {shoppingLeft > 0 ? (
-            <Tap onPress={() => tab('grocery')} style={styles.nextRow} scaleTo={0.98} accessibilityLabel={`Next: buy ${shoppingLeft} items`} testID="next-shop">
+            <Tap
+              onPress={() => tab('grocery')}
+              style={styles.nextRow}
+              scaleTo={0.98}
+              accessibilityLabel={`Next: buy ${shoppingLeft} items`}
+              testID="next-shop"
+            >
               <View style={styles.nextIcon}>
                 <ShoppingCart size={20} color={colors.white} weight="fill" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.nextLabel}>Next step</Text>
                 <Text style={styles.nextTitle}>
-                  {boughtCount === 0 ? 'Get your groceries' : `${shoppingLeft} ${shoppingLeft === 1 ? 'item' : 'items'} left to buy`}
+                  {boughtCount === 0
+                    ? 'Get your groceries'
+                    : `${shoppingLeft} ${shoppingLeft === 1 ? 'item' : 'items'} left to buy`}
                 </Text>
               </View>
               <ArrowRight size={20} color={colors.ink} weight="bold" />
             </Tap>
           ) : upNext ? (
             <Tap
-              onPress={() => go({ name: 'recipe', recipeId: upNext.recipe_id, servings: upNext.servings, day: upNext.day, slot: upNext.slot })}
+              onPress={() =>
+                go({
+                  name: 'recipe',
+                  recipeId: upNext.recipe_id,
+                  servings: upNext.servings,
+                  day: upNext.day,
+                  slot: upNext.slot,
+                })
+              }
               style={styles.nextRow}
               scaleTo={0.98}
               accessibilityLabel={`Cook next: ${upNext.recipe_name}`}
@@ -166,7 +252,10 @@ export function PlanScreen() {
           )}
         </View>
       </FadeIn>
-
+    </>
+  );
+  const daysBlock = (
+    <>
       <SectionHead style={{ marginTop: space.xl }} right={<Text style={styles.tapHint}>Tap a day</Text>}>
         Day by day
       </SectionHead>
@@ -201,7 +290,8 @@ export function PlanScreen() {
                 </View>
                 {rest.map((m) => (
                   <Text key={m.slot} style={styles.restLine} numberOfLines={1}>
-                    {SLOT_LABEL[m.slot]}: <Text style={[styles.restName, cooked[mealKey(m)] && styles.cookedText]}>{m.recipe_name}</Text>
+                    {SLOT_LABEL[m.slot]}:{' '}
+                    <Text style={[styles.restName, cooked[mealKey(m)] && styles.cookedText]}>{m.recipe_name}</Text>
                   </Text>
                 ))}
               </View>
@@ -221,7 +311,10 @@ export function PlanScreen() {
           </FadeIn>
         );
       })}
-
+    </>
+  );
+  const tipsBlock = (
+    <>
       {/* Cook-ahead tips */}
       {plan.prep_tips.length > 0 ? (
         <View style={{ marginTop: space.xl }}>
@@ -234,12 +327,67 @@ export function PlanScreen() {
           ))}
         </View>
       ) : null}
-
+    </>
+  );
+  const receiptBlock = (
+    <>
       <View style={styles.receipt}>
         <ReceiptLine label="Per meal, per person" value={rupees(budget.cost_per_meal_inr)} strong />
         <ReceiptLine label="Shopping bill" value={rupees(budget.shopping_bill_inr)} />
-        {budget.leftover_staples_inr > 0 ? <ReceiptLine label="Staples left in your cupboard" value={rupees(budget.leftover_staples_inr)} /> : null}
+        {budget.leftover_staples_inr > 0 ? (
+          <ReceiptLine label="Staples left in your cupboard" value={rupees(budget.leftover_staples_inr)} />
+        ) : null}
       </View>
+    </>
+  );
+
+  return (
+    <Screen testID="screen-week" wide>
+      <TopBar
+        right={
+          <View style={{ flexDirection: 'row', marginRight: -8 }}>
+            <IconButton
+              onPress={() => go({ name: 'planner', step: 'review' })}
+              label="Edit plan answers"
+              testID="edit-plan"
+            >
+              <PencilSimple size={22} color={colors.ink} weight="bold" />
+            </IconButton>
+          </View>
+        }
+      />
+
+      <Title sub={sub}>{title}</Title>
+
+      {/* Wide screens: the week itself on the left, the money and what to do next beside it. */}
+      {split ? (
+        <Columns
+          aside={
+            <>
+              <View style={styles.panel}>{moneyBlock}</View>
+              {warnBlock}
+              {journeyBlock}
+              <View style={styles.panelReceipt}>{receiptBlock}</View>
+            </>
+          }
+        >
+          {sampleBlock}
+          <TodayCard plan={plan} />
+          {daysBlock}
+          {tipsBlock}
+        </Columns>
+      ) : (
+        <>
+          {sampleBlock}
+          <TodayCard plan={plan} />
+          {moneyBlock}
+          {warnBlock}
+          {journeyBlock}
+          {daysBlock}
+          {tipsBlock}
+          {receiptBlock}
+        </>
+      )}
 
       {/* Day sheet */}
       <Sheet visible={!!sheetDay} onClose={() => setOpenDay(null)} title={sheetDay?.weekdayLong}>
@@ -253,7 +401,13 @@ export function PlanScreen() {
               <Tap
                 onPress={() => {
                   setOpenDay(null);
-                  go({ name: 'recipe', recipeId: meal.recipe_id, servings: meal.servings, day: meal.day, slot: meal.slot });
+                  go({
+                    name: 'recipe',
+                    recipeId: meal.recipe_id,
+                    servings: meal.servings,
+                    day: meal.day,
+                    slot: meal.slot,
+                  });
                 }}
                 scaleTo={0.98}
                 accessibilityLabel={`Open recipe ${meal.recipe_name}`}
@@ -273,7 +427,12 @@ export function PlanScreen() {
                 <CaretRight size={16} color={colors.inkFaint} weight="bold" />
               </Tap>
               <View style={styles.sheetActions}>
-                <IconButton onPress={() => toggleCooked(meal)} label={done ? `Mark ${meal.recipe_name} as not cooked` : `Mark ${meal.recipe_name} as cooked`} tone={done ? 'soft' : 'outline'} size={36}>
+                <IconButton
+                  onPress={() => toggleCooked(meal)}
+                  label={done ? `Mark ${meal.recipe_name} as not cooked` : `Mark ${meal.recipe_name} as cooked`}
+                  tone={done ? 'soft' : 'outline'}
+                  size={36}
+                >
                   <Check size={16} color={done ? colors.tealDark : colors.inkSoft} weight="bold" />
                 </IconButton>
                 <IconButton
@@ -309,7 +468,17 @@ function Stat({ icon, value, label }: { icon: React.ReactNode; value: string; la
   );
 }
 
-function JourneyStep({ label, detail, done, active }: { label: string; detail: string; done?: boolean; active?: boolean }) {
+function JourneyStep({
+  label,
+  detail,
+  done,
+  active,
+}: {
+  label: string;
+  detail: string;
+  done?: boolean;
+  active?: boolean;
+}) {
   return (
     <View style={styles.jStep} accessibilityLabel={`${label}: ${done ? 'done' : detail}`}>
       <View style={[styles.jDot, done && styles.jDotDone, active && !done && styles.jDotActive]}>
@@ -332,7 +501,23 @@ function ReceiptLine({ label, value, strong }: { label: string; value: string; s
 }
 
 const styles = StyleSheet.create({
-  sample: { backgroundColor: colors.tealMist, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.tealSoft, padding: space.md, gap: space.md, marginBottom: space.lg },
+  panel: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.lineSoft,
+    padding: space.lg,
+  },
+  panelReceipt: { paddingHorizontal: space.xs },
+  sample: {
+    backgroundColor: colors.tealMist,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.tealSoft,
+    padding: space.md,
+    gap: space.md,
+    marginBottom: space.lg,
+  },
   moneyRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   money: { ...type.money, fontSize: 22 },
   moneyOf: { fontFamily: font.bodySemi, fontSize: 17, color: colors.inkSoft },
@@ -347,18 +532,47 @@ const styles = StyleSheet.create({
   journey: { marginTop: space.lg, backgroundColor: colors.paperWarm, borderRadius: radius.md, padding: space.lg },
   journeySteps: { flexDirection: 'row', alignItems: 'flex-start' },
   jStep: { alignItems: 'center', width: 62 },
-  jDot: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line, backgroundColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
+  jDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: colors.line,
+    backgroundColor: colors.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   jDotDone: { backgroundColor: colors.teal, borderColor: colors.teal },
   jDotActive: { borderColor: colors.red, borderWidth: 3 },
   jLabel: { fontFamily: font.bodyBold, fontSize: 13, color: colors.inkFaint, marginTop: 4 },
   jDetail: { ...type.caption, fontSize: 11.5, lineHeight: 14 },
   journeyLine: { flex: 1, height: 2, backgroundColor: colors.line, marginTop: 10 },
   journeyLineDone: { backgroundColor: colors.teal },
-  nextRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md, backgroundColor: colors.surface, borderRadius: radius.md, padding: space.md },
-  nextIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.red, alignItems: 'center', justifyContent: 'center' },
+  nextRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    marginTop: space.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    padding: space.md,
+  },
+  nextIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.red,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   nextLabel: { ...type.label, fontSize: 11 },
   nextTitle: { fontFamily: font.bodyBold, fontSize: 16, color: colors.ink },
-  againPill: { backgroundColor: colors.tealSoft, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6 },
+  againPill: {
+    backgroundColor: colors.tealSoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+    paddingVertical: 6,
+  },
   againText: { fontFamily: font.bodyBold, fontSize: 13, color: colors.ink },
 
   tapHint: { ...type.caption },
@@ -374,7 +588,19 @@ const styles = StyleSheet.create({
   restLine: { fontFamily: font.body, fontSize: 13.5, color: colors.inkSoft, lineHeight: 19 },
   restName: { fontFamily: font.bodyMedium, color: colors.ink },
   cookedText: { color: colors.inkFaint, textDecorationLine: 'line-through' },
-  cookedBadge: { position: 'absolute', right: -2, top: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.teal, borderWidth: 2, borderColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
+  cookedBadge: {
+    position: 'absolute',
+    right: -2,
+    top: -2,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.teal,
+    borderWidth: 2,
+    borderColor: colors.paper,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
   tipRow: { flexDirection: 'row', gap: space.sm, paddingVertical: 5 },
   tipText: { flex: 1, ...type.body, fontSize: 14 },
@@ -382,11 +608,24 @@ const styles = StyleSheet.create({
   receipt: { marginTop: space.xl, gap: 6 },
   receiptLine: { flexDirection: 'row', alignItems: 'flex-end', gap: 6 },
   receiptLabel: { fontFamily: font.bodyMedium, fontSize: 14, color: colors.inkSoft },
-  receiptDots: { flex: 1, borderBottomWidth: 1.5, borderStyle: 'dotted', borderBottomColor: colors.line, marginBottom: 5 },
+  receiptDots: {
+    flex: 1,
+    borderBottomWidth: 1.5,
+    borderStyle: 'dotted',
+    borderBottomColor: colors.line,
+    marginBottom: 5,
+  },
   receiptValue: { ...type.moneySm },
 
   sheetSub: { ...type.small, marginBottom: space.sm },
-  sheetRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: colors.lineSoft },
+  sheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingVertical: space.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.lineSoft,
+  },
   sheetMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
   sheetSlot: { ...type.label, fontSize: 11 },
   sheetName: { fontFamily: font.displayBold, fontSize: 16, color: colors.ink, lineHeight: 20 },

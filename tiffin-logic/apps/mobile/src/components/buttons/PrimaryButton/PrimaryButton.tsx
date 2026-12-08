@@ -3,6 +3,7 @@ import { type StyleProp, StyleSheet, Text, View, type ViewStyle } from 'react-na
 import { Tap } from '../../primitives/Tap';
 import { ArrowRight } from '../../../constants';
 import { useBusy } from '../../../providers/BusyProvider';
+import { useLayout } from '../../../hooks';
 import { colors, control, radius, space, type as typography } from '../../../theme';
 
 /**
@@ -35,6 +36,9 @@ export function PrimaryButton({
   testID?: string;
 }) {
   const off = disabled || loading;
+  // A phone-wide pill is right on a phone; across a laptop column it is a red
+  // banner. Bigger screens cap it, and a compact one sizes to its label.
+  const { isPhone } = useLayout();
   useBusy(!!loading, loadingTitle ?? 'One moment…');
   return (
     <Tap
@@ -44,7 +48,7 @@ export function PrimaryButton({
       accessibilityLabel={loading ? loadingTitle ?? `${title}, working` : title}
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       testID={testID}
-      style={[styles.primaryBtn, compact && styles.primaryBtnCompact, disabled && !loading && { opacity: 0.45 }, style]}
+      style={[styles.primaryBtn, compact && styles.primaryBtnCompact, !isPhone && (compact ? styles.compactBig : styles.capBig), disabled && !loading && { opacity: 0.45 }, style]}
     >
       <Text style={[styles.primaryBtnText, compact && styles.btnTextCompact]} numberOfLines={1}>
         {title}
@@ -77,6 +81,8 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   primaryBtnCompact: { paddingHorizontal: space.xl },
+  capBig: { maxWidth: 420 },
+  compactBig: { alignSelf: 'flex-start', minWidth: 220, maxWidth: 420 },
   chip: { width: 28, height: 28, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
   chipCompact: { width: 24, height: 24, borderRadius: 12 },
   primaryBtnText: { ...typography.button },

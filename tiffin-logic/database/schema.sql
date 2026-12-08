@@ -93,7 +93,20 @@ create table if not exists profiles (
   goal text not null default 'balanced',
   protein_target_g numeric,
   city text not null default 'Ranchi',
-  language text not null default 'en'
+  language text not null default 'en',
+  -- Account setup (see migrations/2026-12-08-profile-details.sql)
+  full_name text,
+  phone text,
+  region text,
+  diets text[] not null default '{veg}',
+  allergies text[] not null default '{}',
+  spice_level text not null default 'medium' check (spice_level in ('mild', 'medium', 'hot')),
+  skill text not null default 'comfortable' check (skill in ('easy', 'comfortable', 'expert')),
+  slots text[] not null default '{breakfast,lunch,dinner}',
+  weekly_budget_inr int check (weekly_budget_inr is null or weekly_budget_inr between 1 and 500000),
+  onboarded_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 create table if not exists households (

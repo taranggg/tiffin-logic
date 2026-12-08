@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, BackHandler, Easing, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Diet, Goal, PlanInput, Slot } from '../../api';
-import { useApp, useAuth, usePlus } from '../../providers';
+import { useApp, useAuth, usePlus, useProfile } from '../../providers';
 import { Banner, BrushLabel, IdliStand, WetGrinder, Chip, FieldRow, InlineError, IconButton, MascotSays, type Mood, PrimaryButton, ProgressBar, Screen, Stepper, Tap } from '../../components';
 import { useShake, useVoice } from '../../hooks';
 import { DIET_SHORT, GOAL_LABEL, SHORT_APPLIANCE, daysLabel, dietsLabel, peopleLabel, primaryDiet, rupees, sortDiets } from '../../utils';
 import { haptic, outsideRanchi } from '../../services';
 import { DIET_HI, GOAL_HI, useT, type Key } from '../../i18n';
-import { parseSpokenRupees, LIMITS, QUESTIONS, budgetTightness, firstInvalidStep, hasErrors, parseRupees, perMealPreview, questionIndex, stepErrors, validatePlanner, type FieldErrors, type PlannerDraft, type Question } from '../../logic';
+import { parseSpokenRupees, planInputFromProfile, profileExtras, LIMITS, QUESTIONS, budgetTightness, firstInvalidStep, hasErrors, parseRupees, perMealPreview, questionIndex, stepErrors, validatePlanner, type FieldErrors, type PlannerDraft, type Question } from '../../logic';
 import { ArrowLeft, Barbell, BowlFood, BowlSteam, Hamburger, CalendarBlank, Check, Coffee, Cookie, CookingPot, Egg, Fire, Flame, ForkKnife, Heart, Leaf, Lightning, Moon, Oven, Plant, Scales, Sliders, Sun, Target, Users, Wind, Microphone, Bread, Timer } from '../../constants';
 import { colors, font, icon as iconSize, radius, space, type } from '../../theme';
 
@@ -91,8 +91,11 @@ const AUTO_ADVANCE_MS = 260;
  * and ends on a review you can edit line by line.
  */
 export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
-  const { draft, setDraft, go, back, plan, pantry, settings, sampleNext, markSample } = useApp();
+  const { draft: lastDraft, setDraft, go, back, plan, pantry, settings, sampleNext, markSample } = useApp();
   const { user } = useAuth();
+  const { profile } = useProfile();
+  // No earlier answers on this device: start from the account's profile.
+  const draft = lastDraft ?? (profile?.onboarded ? planInputFromProfile(profile) : null);
   const plus = usePlus();
   // Free (and guest) plans run up to 7 days; 14 and 30 are Plus.
   const maxDays = plus.entitlements?.limits.max_days ?? 7;
@@ -237,6 +240,8 @@ export function PlannerScreen({ initialStep }: { initialStep?: Question }) {
       diet: primaryDiet(form.diets),
       ...(form.diets.length > 1 ? { diets: sortDiets(form.diets) } : {}),
       goal: form.goal,
+      // Tastes, skill and ingredients to leave out come from the profile.
+      ...profileExtras(profile),
     };
     setDraft(input);
     if (sampleNext) markSample(null); // a real plan, not the sample

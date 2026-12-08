@@ -13,6 +13,7 @@ import {
   IngredientsModule,
   PantryModule,
   PlansModule,
+  ProfilesModule,
   RecipesModule,
 } from './modules/index.js';
 
@@ -38,6 +39,7 @@ import {
     HouseholdsModule,
     PlansModule,
     PantryModule,
+    ProfilesModule,
     AiModule,
   ],
   providers: [

@@ -26,13 +26,14 @@ export function Field({
   autoComplete,
   testID,
   editable = true,
+  autoCapitalize = 'none',
 }: {
   label?: string;
   accessibilityLabel?: string;
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
-  keyboardType?: 'default' | 'numeric' | 'email-address' | 'number-pad';
+  keyboardType?: 'default' | 'numeric' | 'email-address' | 'number-pad' | 'phone-pad';
   hint?: string;
   suffix?: string;
   autoFocus?: boolean;
@@ -43,10 +44,11 @@ export function Field({
   leading?: React.ReactNode;
   maxLength?: number;
   returnKeyType?: 'done' | 'next' | 'go' | 'send';
-  textContentType?: 'emailAddress' | 'password' | 'newPassword' | 'oneTimeCode';
-  autoComplete?: 'email' | 'password' | 'new-password' | 'one-time-code' | 'off';
+  textContentType?: 'emailAddress' | 'password' | 'newPassword' | 'oneTimeCode' | 'name' | 'telephoneNumber' | 'addressCity';
+  autoComplete?: 'email' | 'password' | 'new-password' | 'one-time-code' | 'off' | 'name' | 'tel';
   testID?: string;
   editable?: boolean;
+  autoCapitalize?: 'none' | 'words' | 'sentences';
 }) {
   const [focused, setFocused] = useState(false);
   const [reveal, setReveal] = useState(false);
@@ -64,7 +66,7 @@ export function Field({
           placeholder={placeholder}
           placeholderTextColor={colors.inkFaint}
           keyboardType={keyboardType ?? 'default'}
-          autoCapitalize="none"
+          autoCapitalize={autoCapitalize}
           autoCorrect={false}
           autoFocus={autoFocus}
           secureTextEntry={secure && !reveal}

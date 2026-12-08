@@ -9,3 +9,4 @@ export * from './progress';
 export * from './reminders';
 export * from './validation';
 export * from './responsive';
+export * from './profile';

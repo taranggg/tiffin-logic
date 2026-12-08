@@ -116,6 +116,18 @@ Admin API, because Supabase's built-in mailer can't reach real inboxes. Set
 switch to the public `/auth/v1/signup` endpoint (one method, documented in
 `supabase-auth.service.ts`).
 
+### Profile — account setup (auth required)
+
+Account creation ends with a short setup in the app (name, phone, city,
+language, household, diets, allergies and dislikes, kitchen, cuisines, spice,
+skill, goal, usual meals and weekly budget). The answers live in `profiles`
+(one row per account) and prefill every new plan.
+
+| Route | Auth | What it does |
+| --- | --- | --- |
+| `GET /profile` | required | The saved profile plus `email` and `onboarded`. An account that never finished setup gets defaults with `onboarded: false` (the app shows setup) |
+| `PUT /profile` | required | Save the whole profile. The first save sets `onboarded_at`; later saves keep it. `400` on an unknown enum value or an `allergies`/`dislikes` entry that is not an ingredient id (the planner filters by id, so free text would filter nothing) |
+
 ### Households
 
 One family, one plan. Invites are addressed to an **email**, not a user id, so

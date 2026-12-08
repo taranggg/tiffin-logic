@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { api, type Plan } from '../../api';
-import { useApp, useAuth, useBusy, useFeedback, usePlus } from '../../providers';
+import { useApp, useAuth, useBusy, useFeedback, usePlus, useProfile } from '../../providers';
 import { clearGuestPlans, detectArea, favouriteIds, locationAllowed, pendingGuestPlans } from '../../services';
 import {
   Above,
@@ -38,6 +38,7 @@ import {
   SignIn,
   SignOut,
   Translate,
+  User,
   Trash,
   Users,
 } from '../../constants';
@@ -49,6 +50,7 @@ import { useLayout } from '../../hooks';
 export function ProfileScreen() {
   const { user, signOut } = useAuth();
   const plus = usePlus();
+  const { profile: account, needsSetup } = useProfile();
   const { plan: currentPlan, setPlan, setDraft, draft, pantry, settings, setSettings, go, tab, reset } = useApp();
   const { notify } = useFeedback();
   const [plans, setPlans] = useState<Plan[] | null>(null);
@@ -168,9 +170,9 @@ export function ProfileScreen() {
     notify(`Opened ${dateRange(p.created_at, p.input.duration_days)}`, 'info');
   };
 
-  const name = displayName(user?.email);
-  const appliances = draft?.appliances ?? currentPlan?.input.appliances ?? [];
-  const diet = dietsLabel(dietsOf(draft ?? currentPlan?.input ?? { diet: 'veg' }));
+  const name = account?.full_name?.trim() || displayName(user?.email);
+  const appliances = draft?.appliances ?? currentPlan?.input.appliances ?? (account?.onboarded ? account.appliances : []);
+  const diet = dietsLabel(dietsOf(draft ?? currentPlan?.input ?? (account?.onboarded ? account : { diet: 'veg' })));
   const kitchen = appliances.length > 0 ? appliances.map((a) => SHORT_APPLIANCE[a] ?? a).join(', ') : 'Not set yet';
   const pantryCount = Object.keys(pantry).length;
 
@@ -233,6 +235,32 @@ export function ProfileScreen() {
           </View>
           <CaretRight size={16} color={colors.ink} weight="bold" />
         </Tap>
+      ) : null}
+
+      {user && needsSetup ? (
+        <Tap
+          onPress={() => go({ name: 'setup' })}
+          style={styles.signInCard}
+          scaleTo={0.98}
+          accessibilityLabel="Finish setting up your account"
+          testID="profile-finish-setup"
+        >
+          <User size={22} color={colors.ink} weight="bold" />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.signInTitle}>Finish setting up</Text>
+            <Text style={styles.signInBody}>Tell us your name, household, diet and kitchen once. Every plan starts from it.</Text>
+          </View>
+          <CaretRight size={16} color={colors.ink} weight="bold" />
+        </Tap>
+      ) : null}
+
+      {user && account?.onboarded ? (
+        <SettingRow
+          icon={<User size={22} color={colors.ink} />}
+          label="My profile"
+          value={[account.city, account.adults + account.children > 1 ? `${account.adults + account.children} people` : null].filter(Boolean).join(', ')}
+          onPress={() => go({ name: 'setup', edit: true })}
+        />
       ) : null}
 
       <SettingRow

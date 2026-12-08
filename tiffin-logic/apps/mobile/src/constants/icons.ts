@@ -108,3 +108,6 @@ export { InfinityIcon as InfinityGlyph } from 'phosphor-react-native/src/icons/I
 export { UsersThreeIcon as UsersThree } from 'phosphor-react-native/src/icons/UsersThree';
 export { CalendarPlusIcon as CalendarPlus } from 'phosphor-react-native/src/icons/CalendarPlus';
 export { WaveformIcon as Waveform } from 'phosphor-react-native/src/icons/Waveform';
+export { PhoneIcon as Phone } from 'phosphor-react-native/src/icons/Phone';
+export { PepperIcon as Pepper } from 'phosphor-react-native/src/icons/Pepper';
+export { ProhibitIcon as Prohibit } from 'phosphor-react-native/src/icons/Prohibit';

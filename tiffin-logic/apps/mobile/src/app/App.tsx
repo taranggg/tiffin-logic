@@ -3,7 +3,7 @@ import React, { useEffect } from 'react';
 import { Platform, StatusBar, StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import * as SplashScreen from 'expo-splash-screen';
-import { AuthProvider, BusyProvider, CelebrateProvider, FeedbackProvider, PlusProvider } from '../providers';
+import { AuthProvider, BusyProvider, CelebrateProvider, FeedbackProvider, PlusProvider, ProfileProvider } from '../providers';
 import { MascotGallery } from '../screens';
 import { colors } from '../theme';
 import { FONTS } from './fonts';
@@ -29,6 +29,7 @@ export default function App() {
       <StatusBar barStyle="dark-content" />
       {!ready ? null : (
         <AuthProvider>
+          <ProfileProvider>
           <PlusProvider>
           <FeedbackProvider>
             <CelebrateProvider>
@@ -38,6 +39,7 @@ export default function App() {
             </CelebrateProvider>
           </FeedbackProvider>
           </PlusProvider>
+          </ProfileProvider>
         </AuthProvider>
       )}
     </SafeAreaView>

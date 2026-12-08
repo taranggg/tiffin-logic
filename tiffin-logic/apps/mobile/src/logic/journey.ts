@@ -9,6 +9,7 @@
  */
 import type { PlusFeature, Slot } from '../api';
 import type { Question } from './validation';
+import type { SetupStep } from './profile';
 
 export type TabName = 'week' | 'grocery' | 'chat' | 'pantry' | 'profile';
 
@@ -26,6 +27,8 @@ export type Route =
   | { name: 'cook'; recipeId: string; servings: number; day?: number; slot?: Slot }
   | { name: 'swap'; day: number; slot: Slot }
   | { name: 'signin'; reason?: 'save' | 'chat' | 'pantry' | 'household' | 'history' }
+  /** Account setup after sign-up; `edit` opens on the review to change a saved profile. */
+  | { name: 'setup'; edit?: boolean; step?: SetupStep }
   | { name: 'household' }
   | { name: 'favourites' }
   | { name: 'wrap' }

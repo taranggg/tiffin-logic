@@ -284,6 +284,31 @@ const cascade = await db
   .catch(() => false);
 check('deleting a plan cascades to its meals', cascade);
 
+// ---- Profiles (account setup) round-trip: upsert twice, like PUT /profile ----
+const profileId = '22222222-2222-2222-2222-222222222222';
+const profileUpsert = `
+  insert into profiles (user_id, full_name, city, adults, children, diet, diets, allergies, dislikes,
+                        appliances, cuisines, spice_level, skill, goal, slots, weekly_budget_inr, onboarded_at)
+  values ('${profileId}', $1, 'Ranchi', 2, 1, 'egg', '{egg,veg}', '{peanuts}', '{bitter_gourd}',
+          '{stove,pressure_cooker}', '{bihari}', 'mild', 'easy', 'balanced', '{breakfast,dinner}', 1500, now())
+  on conflict (user_id) do update set full_name = excluded.full_name, updated_at = now()`;
+const profileRoundTrip = await db
+  .query(profileUpsert, ['Priya'])
+  .then(() => db.query(profileUpsert, ['Priya Sharma']))
+  .then(() => db.query<{ full_name: string; diets: string[]; n: string }>(
+    `select full_name, diets, (select count(*)::text from profiles where user_id = '${profileId}') as n from profiles where user_id = '${profileId}'`,
+  ))
+  .then((r) => r.rows[0]?.full_name === 'Priya Sharma' && r.rows[0]?.n === '1' && r.rows[0]?.diets.join() === 'egg,veg')
+  .catch(() => false);
+check('profiles upsert round-trip (one row per account)', profileRoundTrip);
+
+const spiceGuard = await db
+  .query(`update profiles set spice_level = 'volcanic' where user_id = '${profileId}'`)
+  .then(() => false)
+  .catch(() => true);
+check('profiles reject an unknown spice level', spiceGuard);
+await db.query(`delete from profiles where user_id = '${profileId}'`);
+
 // ---- RLS as a signed-in user (not the superuser, which bypasses policies) ----
 // Regression: the household_members policy used to query household_members
 // itself, and Postgres rejects that with "infinite recursion detected in

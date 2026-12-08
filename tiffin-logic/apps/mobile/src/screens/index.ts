@@ -12,6 +12,7 @@ export * from './PlannerScreen';
 export * from './PlusScreen';
 export * from './ProfileScreen';
 export * from './RecipeScreen';
+export * from './SetupScreen';
 export * from './SignInScreen';
 export * from './SwapScreen';
 export * from './WelcomeScreen';

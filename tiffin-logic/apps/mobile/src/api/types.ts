@@ -72,6 +72,11 @@ export interface PlanInput {
   /** The user's own market prices: ingredient id → ₹ per kg. */
   price_overrides?: Record<string, number>;
   cuisines?: string[];
+  /** Ingredient ids the planner leaves out (allergies are a hard filter). */
+  allergies?: string[];
+  dislikes?: string[];
+  spice_level?: 'mild' | 'medium' | 'hot';
+  skill?: 'easy' | 'comfortable' | 'expert';
   city?: string;
   /** Share this plan with your household (set from the "Share with family" toggle). */
   household_id?: string;
@@ -254,4 +259,57 @@ export interface RecipeDetail extends RecipeSummary {
   skill: string;
   rating?: number;
   ingredient_details: Array<{ item: string; name: string; grams: number; price_per_kg_inr: number }>;
+}
+
+/* ---------------- Account profile (GET/PUT /profile) ---------------- */
+
+export type SpiceLevel = 'mild' | 'medium' | 'hot';
+export type Skill = 'easy' | 'comfortable' | 'expert';
+export type Cuisine =
+  | 'north_indian'
+  | 'south_indian'
+  | 'bengali'
+  | 'gujarati'
+  | 'maharashtrian'
+  | 'punjabi'
+  | 'rajasthani'
+  | 'bihari'
+  | 'street_food'
+  | 'pan_indian';
+
+/** What the account-setup screen sends: the whole profile. */
+export interface ProfileInput {
+  full_name: string;
+  phone?: string;
+  city: string;
+  region?: string;
+  language: 'en' | 'hi';
+  adults: number;
+  children: number;
+  diets: Diet[];
+  allergies: string[];
+  dislikes: string[];
+  appliances: string[];
+  cuisines: Cuisine[];
+  spice_level: SpiceLevel;
+  skill: Skill;
+  goal: Goal;
+  slots: Slot[];
+  weekly_budget_inr?: number;
+}
+
+export interface Profile extends Omit<ProfileInput, 'phone' | 'region' | 'weekly_budget_inr' | 'full_name'> {
+  user_id: string;
+  email: string | null;
+  full_name: string | null;
+  phone: string | null;
+  region: string | null;
+  weekly_budget_inr: number | null;
+  /** Most permissive of `diets`. */
+  diet: Diet;
+  /** False until account setup has been finished once. */
+  onboarded: boolean;
+  onboarded_at: string | null;
+  created_at: string;
+  updated_at: string;
 }

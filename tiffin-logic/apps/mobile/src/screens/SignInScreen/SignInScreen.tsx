@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../../api';
-import { useApp, useAuth, useFeedback } from '../../providers';
+import { useApp, useAuth, useFeedback, useProfile } from '../../providers';
 import { ErrorNote, Field, MascotSays, PrimaryButton, Screen, Tap, TextLink, TopBar } from '../../components';
 import { useShake } from '../../hooks';
 import { displayName } from '../../utils';
@@ -27,8 +27,24 @@ const REASON_LINE: Record<string, string> = {
 /** Support screen: accounts exist so plans, pantry and chat can be saved. */
 export function SignInScreen({ reason }: { reason?: string }) {
   const { signIn, signUp, sendOtp, verifyOtp } = useAuth();
-  const { back } = useApp();
+  const { back, replace } = useApp();
   const { notify } = useFeedback();
+  const profile = useProfile();
+
+  /**
+   * Signed in. A new account (or one that never finished setup) goes on to
+   * account setup in place of this screen; everyone else returns to where they were.
+   */
+  const done = async (welcome: (name: string | null) => string) => {
+    const mine = await profile.refresh();
+    if (mine && !mine.onboarded) {
+      notify(welcome(null), 'success');
+      replace({ name: 'setup' });
+      return;
+    }
+    notify(welcome(mine?.full_name?.split(' ')[0] ?? null), 'success');
+    back();
+  };
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -103,13 +119,11 @@ export function SignInScreen({ reason }: { reason?: string }) {
     setError(null);
     try {
       await verifyOtp(sentTo, value.replace(/\s/g, ''));
-      notify(
+      await done((name) =>
         purpose === 'signup'
-          ? 'Email confirmed. Your plans are safe now'
-          : `Welcome, ${displayName(sentTo).split(' ')[0]}`,
-        'success',
+          ? 'Email confirmed. Now a few quick questions'
+          : `Welcome, ${name ?? displayName(sentTo).split(' ')[0]}`,
       );
-      back();
     } catch (e) {
       setError(e);
       setCode('');
@@ -168,13 +182,11 @@ export function SignInScreen({ reason }: { reason?: string }) {
         notify(`We emailed a code to ${to} to confirm your account`, 'success');
         return;
       }
-      notify(
+      await done((name) =>
         mode === 'signin'
-          ? `Welcome back, ${displayName(email).split(' ')[0]}`
-          : 'Account created. Your plans are safe now',
-        'success',
+          ? `Welcome back, ${name ?? displayName(email).split(' ')[0]}`
+          : 'Account created. Now a few quick questions',
       );
-      back();
     } catch (e) {
       // Right password, email never confirmed: send a fresh code and ask for it.
       if (mode === 'signin' && e instanceof ApiError && e.status === 403 && /confirm your email/i.test(e.message)) {

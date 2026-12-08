@@ -134,6 +134,9 @@ In the dashboard: **SQL Editor → New query**, paste and run, **in this order**
    recursion detected in policy". (The API uses the service role, which skips
    RLS, so it did not notice; any client reading with a user token did.)
    A fresh `schema.sql` already includes this fix.
+6. `database/migrations/2026-12-08-profile-details.sql` — account setup
+   (name, phone, diets, allergies, budget, `onboarded_at`, …) on `profiles`.
+   Without it `PUT /profile` fails. A fresh `schema.sql` already has these columns.
 
 > A brand-new Supabase project already has an `auth` schema, which is what
 > `schema.sql` expects. If you run it against plain Postgres instead, stub
@@ -149,7 +152,8 @@ psql "postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:
   -f database/schema.sql -f database/seed.sql \
   -f database/migrations/2026-12-06-households.sql \
   -f database/migrations/2026-12-06-ingredient-flags.sql \
-  -f database/migrations/2026-12-07-household-rls-recursion.sql
+  -f database/migrations/2026-12-07-household-rls-recursion.sql \
+  -f database/migrations/2026-12-08-profile-details.sql
 ```
 
 Check it worked: `select count(*) from recipes;` → **222**, `select count(*) from ingredients;` → **150**.

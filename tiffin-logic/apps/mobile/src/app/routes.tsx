@@ -14,6 +14,7 @@ import {
   PlusScreen,
   ProfileScreen,
   RecipeScreen,
+  SetupScreen,
   SignInScreen,
   SwapScreen,
   WelcomeScreen,
@@ -58,6 +59,8 @@ export function renderRoute(route: Route) {
       return <SwapScreen day={route.day} slot={route.slot} />;
     case 'signin':
       return <SignInScreen reason={route.reason} />;
+    case 'setup':
+      return <SetupScreen edit={route.edit} initialStep={route.step} />;
     case 'household':
       return <HouseholdScreen />;
     case 'favourites':

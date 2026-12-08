@@ -7,4 +7,5 @@ export { HouseholdsModule } from './households/index.js';
 export { IngredientsModule } from './ingredients/index.js';
 export { PantryModule } from './pantry/index.js';
 export { PlansModule } from './plans/index.js';
+export { ProfilesModule } from './profiles/index.js';
 export { RecipesModule } from './recipes/index.js';

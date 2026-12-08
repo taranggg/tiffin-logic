@@ -16,6 +16,8 @@ import type {
   PantryRow,
   Plan,
   PlanInput,
+  Profile,
+  ProfileInput,
   RecipeDetail,
   RecipeSummary,
   Slot,
@@ -65,6 +67,14 @@ export const api = {
     }),
 
   me: () => request<AuthUser>('/auth/me'),
+
+  // ---- Account profile ----
+  /** The saved profile, or defaults with `onboarded: false` when setup is not done. */
+  profile: () => request<Profile>('/profile'),
+
+  /** Save the whole profile; the first save finishes account setup. */
+  saveProfile: (input: ProfileInput) =>
+    request<Profile>('/profile', { method: 'PUT', body: JSON.stringify(input) }),
 
   /**
    * Keep plans built before signing in. The server attaches only unowned plans,

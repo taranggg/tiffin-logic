@@ -6,6 +6,7 @@ import { useT } from '../../i18n';
 import { food, CookingPot, NotePencil, ShoppingCart } from '../../constants';
 import { displayName } from '../../utils';
 import { colors, font, shadow, space, type } from '../../theme';
+import { useLayout } from '../../hooks';
 
 /**
  * 01 · Welcome — "Good food. Within budget."
@@ -18,15 +19,30 @@ export function WelcomeScreen() {
   useBusy(restoringPlan, 'Opening your week…');
   const { t, lang, setLang, display } = useT();
   const first = displayName(user?.email).split(' ')[0];
-  const head = [styles.headline, lang === 'hi' && { fontFamily: display, fontSize: 44, lineHeight: 56 }];
+  // Tablets and the web: same layout, a wider column, everything a size up,
+  // and the whole page centred so the button is not stranded at the bottom.
+  const { isPhone, contentMax, s } = useLayout();
+  const big = isPhone
+    ? null
+    : {
+        inner: { maxWidth: contentMax, paddingHorizontal: s(space.gutter), justifyContent: 'center' as const, paddingVertical: space.xxl },
+        headline: { fontSize: s(type.hero.fontSize), lineHeight: s(type.hero.lineHeight) },
+        sub: { fontSize: s(17), lineHeight: s(24) },
+        hero: { height: s(270) },
+        hello: { maxWidth: s(200) },
+        helloText: { fontSize: s(14.5) },
+        actions: { marginTop: space.xxl },
+        linkText: { fontSize: s(16) },
+      };
+  const head = [styles.headline, big?.headline, lang === 'hi' && { fontFamily: display, fontSize: s(44), lineHeight: s(56) }];
 
   return (
     <View style={styles.root} testID="screen-welcome">
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} bounces={false}>
-        <View style={styles.inner}>
+        <View style={[styles.inner, big?.inner]}>
           {/* Brand + language */}
           <View style={styles.header}>
-            <Wordmark size={36} />
+            <Wordmark size={s(36)} />
             <View style={styles.lang} accessibilityRole="radiogroup" accessibilityLabel="Language">
               <LangOption label="English" on={lang === 'en'} onPress={() => setLang('en')} testID="lang-en" />
               <Text style={styles.langDivider}>|</Text>
@@ -40,52 +56,52 @@ export function WelcomeScreen() {
               <Text style={head} accessibilityRole="header">
                 {t('welcome.h1')}
               </Text>
-              <Sparkle size={28} style={{ marginLeft: 10, marginTop: -4 }} />
+              <Sparkle size={s(28)} style={{ marginLeft: 10, marginTop: -4 }} />
             </View>
             <Text style={head}>{t('welcome.h2')}</Text>
-            <Squiggle width={150} double style={{ marginTop: 2 }} />
-            <Text style={styles.sub}>{t('welcome.sub')}</Text>
+            <Squiggle width={s(150)} double style={{ marginTop: 2 }} />
+            <Text style={[styles.sub, big?.sub]}>{t('welcome.sub')}</Text>
           </FadeIn>
 
           {/* Hero illustration */}
-          <FadeIn delay={120} style={styles.hero}>
+          <FadeIn delay={120} style={[styles.hero, big?.hero]}>
             <HeroSwoosh style={{ top: 18, left: 10, right: -space.gutter, bottom: 10 }} />
-            <Flick style={{ left: 6, top: 48 }} size={32} />
+            <Flick style={{ left: 6, top: s(48) }} size={s(32)} />
             <View style={styles.carrier} pointerEvents="none">
-              <View style={styles.hello}>
-                <Text style={styles.helloText}>
+              <View style={[styles.hello, big?.hello]}>
+                <Text style={[styles.helloText, big?.helloText]}>
                   {user ? t('welcome.hello.back', { name: first }) : plan ? t('welcome.hello.plan') : t('welcome.hello.new')}
                 </Text>
                 <View style={styles.helloTail} />
               </View>
-              <Mascot mood={plan ? 'cheer' : 'wave'} size={118} testID="mascot" />
+              <Mascot mood={plan ? 'cheer' : 'wave'} size={s(118)} testID="mascot" />
             </View>
-            <CheckCloth width={124} style={styles.cloth} />
+            <CheckCloth width={s(124)} style={styles.cloth} />
             <View style={styles.bowl}>
-              <BowlPhoto source={food.poha} size={120} />
+              <BowlPhoto source={food.poha} size={s(120)} />
             </View>
-            <Sprig size={66} rotate="-28deg" style={styles.sprig} />
+            <Sprig size={s(66)} rotate="-28deg" style={styles.sprig} />
           </FadeIn>
 
           {/* The journey in three steps */}
           <FadeIn delay={220} style={styles.steps}>
-            <Step n={1} icon={<NotePencil size={18} color={colors.red} weight="bold" />} label={t('welcome.plan')} />
-            <View style={styles.stepLine} />
-            <Step n={2} icon={<ShoppingCart size={18} color={colors.red} weight="bold" />} label={t('welcome.shop')} />
-            <View style={styles.stepLine} />
-            <Step n={3} icon={<CookingPot size={18} color={colors.red} weight="bold" />} label={t('welcome.cook')} />
+            <Step n={1} icon={<NotePencil size={s(18)} color={colors.red} weight="bold" />} label={t('welcome.plan')} s={s} />
+            <View style={[styles.stepLine, { width: s(34) }]} />
+            <Step n={2} icon={<ShoppingCart size={s(18)} color={colors.red} weight="bold" />} label={t('welcome.shop')} s={s} />
+            <View style={[styles.stepLine, { width: s(34) }]} />
+            <Step n={3} icon={<CookingPot size={s(18)} color={colors.red} weight="bold" />} label={t('welcome.cook')} s={s} />
           </FadeIn>
 
           {/* Actions */}
-          <View style={styles.actions}>
+          <View style={[styles.actions, big?.actions]}>
             {restoringPlan ? (
               <View style={styles.restoring} />
             ) : plan ? (
               <>
                 <PrimaryButton title={t('welcome.open')} onPress={() => tab('week')} style={styles.cta} testID="open-week" />
                 <Tap onPress={() => go({ name: 'planner' })} style={styles.link} accessibilityRole="link" accessibilityLabel={t('welcome.new')}>
-                  <Text style={styles.linkText}>{t('welcome.new')}</Text>
-                  <Squiggle width={110} style={{ alignSelf: 'center' }} />
+                  <Text style={[styles.linkText, big?.linkText]}>{t('welcome.new')}</Text>
+                  <Squiggle width={s(110)} style={{ alignSelf: 'center' }} />
                 </Tap>
               </>
             ) : (
@@ -93,8 +109,8 @@ export function WelcomeScreen() {
                 <PrimaryButton title={t('welcome.make')} onPress={() => go({ name: 'planner' })} style={styles.cta} testID="make-plan" />
                 <View style={styles.linkPair}>
                   <Tap onPress={buildSample} style={styles.link} accessibilityRole="link" accessibilityLabel={t('welcome.sample')} testID="sample-week">
-                    <Text style={styles.linkText}>{t('welcome.sample')}</Text>
-                    <Squiggle width={120} style={{ alignSelf: 'center', marginTop: 1 }} />
+                    <Text style={[styles.linkText, big?.linkText]}>{t('welcome.sample')}</Text>
+                    <Squiggle width={s(120)} style={{ alignSelf: 'center', marginTop: 1 }} />
                   </Tap>
                   <Text style={styles.dot}>·</Text>
                   <Tap
@@ -103,8 +119,8 @@ export function WelcomeScreen() {
                     accessibilityRole="link"
                     accessibilityLabel={user ? 'Open your profile' : 'Sign in'}
                   >
-                    <Text style={styles.linkText}>{user ? t('welcome.plans', { name: first }) : t('welcome.signin')}</Text>
-                    <Squiggle width={user ? 120 : 56} style={{ alignSelf: 'center', marginTop: 1 }} />
+                    <Text style={[styles.linkText, big?.linkText]}>{user ? t('welcome.plans', { name: first }) : t('welcome.signin')}</Text>
+                    <Squiggle width={s(user ? 120 : 56)} style={{ alignSelf: 'center', marginTop: 1 }} />
                   </Tap>
                 </View>
               </>
@@ -117,19 +133,21 @@ export function WelcomeScreen() {
 }
 
 function LangOption({ label, on, onPress, testID }: { label: string; on: boolean; onPress: () => void; testID: string }) {
+  const { s } = useLayout();
   return (
     <Pressable onPress={onPress} hitSlop={10} accessibilityRole="radio" accessibilityState={{ checked: on, selected: on }} accessibilityLabel={label} testID={testID}>
-      <Text style={[styles.langText, on && styles.langOn]}>{label}</Text>
-      {on ? <Squiggle width={label.length > 5 ? 52 : 36} style={{ alignSelf: 'center' }} /> : <View style={{ height: 6 }} />}
+      <Text style={[styles.langText, on && styles.langOn, { fontSize: s(14) }]}>{label}</Text>
+      {on ? <Squiggle width={s(label.length > 5 ? 52 : 36)} style={{ alignSelf: 'center' }} /> : <View style={{ height: 6 }} />}
     </Pressable>
   );
 }
 
-function Step({ n, icon, label }: { n: number; icon: React.ReactNode; label: string }) {
+function Step({ n, icon, label, s }: { n: number; icon: React.ReactNode; label: string; s: (n: number) => number }) {
+  const d = s(38);
   return (
-    <View style={styles.step} accessibilityLabel={`Step ${n}: ${label}`}>
-      <View style={styles.stepIcon}>{icon}</View>
-      <Text style={styles.stepLabel}>{label}</Text>
+    <View style={[styles.step, { width: s(64) }]} accessibilityLabel={`Step ${n}: ${label}`}>
+      <View style={[styles.stepIcon, { width: d, height: d, borderRadius: d / 2 }]}>{icon}</View>
+      <Text style={[styles.stepLabel, { fontSize: s(13) }]}>{label}</Text>
     </View>
   );
 }

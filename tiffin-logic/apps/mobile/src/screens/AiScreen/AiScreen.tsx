@@ -7,7 +7,7 @@ import { WEB_INPUT_RESET, colors, font, radius, space, type } from '../../theme'
 import { displayName, rupees } from '../../utils';
 import { ArrowRight, Barbell, Basket, ChatCircleDots, Check, Coins, Crown, Jar, Leaf, Lightning, Lock, Microphone, PaperPlaneTilt, ShoppingCart, SpeakerHigh, SpeakerSlash, X } from '../../constants';
 import { LIMITS, isTab, lockedFeature, todayInPlan, validateChat } from '../../logic';
-import { useReducedMotion, useSpeak, useVoice, voiceLang } from '../../hooks';
+import { useLayout, useReducedMotion, useSpeak, useVoice, voiceLang } from '../../hooks';
 import { useClientActions } from './useClientActions';
 
 const FILL = { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 } as const;
@@ -63,6 +63,7 @@ const clock = (d: Date) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minu
  * assistant never supplies a number.
  */
 export function AiScreen() {
+  const { contentMax } = useLayout();
   const { plan, setPlan, go, tab, setPantry, prices, settings } = useApp();
   const { user } = useAuth();
   const plus = usePlus();
@@ -196,7 +197,7 @@ export function AiScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined} testID="screen-chat">
-      <View style={styles.inner}>
+      <View style={[styles.inner, { maxWidth: contentMax }]}>
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headIcon}>
@@ -520,7 +521,7 @@ function PlanUpdate({ turn }: { turn: Turn }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
-  inner: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center' },
+  inner: { flex: 1, width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, paddingHorizontal: space.gutter, paddingTop: space.xl },
   headIcon: { marginTop: 4 },
   headDot: { position: 'absolute', right: -1, top: 1, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.red, borderWidth: 1.5, borderColor: colors.paper },

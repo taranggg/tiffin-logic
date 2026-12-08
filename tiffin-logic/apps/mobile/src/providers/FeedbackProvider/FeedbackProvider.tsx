@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CheckCircle, Info, Warning, WifiSlash, X } from '../../constants';
 import { colors, font, radius, shadow, space } from '../../theme';
+import { useLayout } from '../../hooks';
 
 /**
  * App-wide feedback. Any screen can say "Saved", "Added 2 items" or "That
@@ -92,6 +93,7 @@ function ToneIcon({ tone }: { tone: Tone }) {
 }
 
 function ToastView({ note, onDone }: { note: Note; onDone: () => void }) {
+  const { contentMax } = useLayout();
   const v = useRef(new Animated.Value(0)).current;
   const native = Platform.OS !== 'web';
 
@@ -113,6 +115,7 @@ function ToastView({ note, onDone }: { note: Note; onDone: () => void }) {
       testID="toast"
       style={[
         styles.toast,
+        { maxWidth: contentMax - 40 },
         { backgroundColor: t.bg, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }] },
       ]}
     >
@@ -131,7 +134,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
-    maxWidth: 520,
     width: '100%',
     borderRadius: radius.md,
     paddingHorizontal: space.lg,

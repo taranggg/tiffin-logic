@@ -3,10 +3,12 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } fr
 import { IconButton } from '../../buttons/IconButton';
 import { H1 } from '../../typography/Text';
 import { X } from '../../../constants';
-import { CONTENT_MAX, colors, control, radius, space } from '../../../theme';
+import { colors, control, radius, space } from '../../../theme';
+import { useLayout } from '../../../hooks';
 
 /** A bottom sheet on a dimmed backdrop. Tapping outside closes it. */
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title?: string; children: React.ReactNode }) {
+  const { contentMax } = useLayout();
   // On the web, Escape closes the sheet, as keyboard users expect.
   useEffect(() => {
     if (Platform.OS !== 'web' || !visible || typeof document === 'undefined') return;
@@ -18,7 +20,7 @@ export function Sheet({ visible, onClose, title, children }: { visible: boolean;
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.modalBackdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
-        <View style={styles.modalSheet}>
+        <View style={[styles.modalSheet, { maxWidth: contentMax }]}>
           <View style={styles.modalGrabber} />
           <View style={styles.sheetHead}>
             {title ? <H1 style={{ flex: 1 }}>{title}</H1> : <View style={{ flex: 1 }} />}
@@ -37,7 +39,6 @@ const styles = StyleSheet.create({
   modalBackdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
   modalSheet: {
     width: '100%',
-    maxWidth: CONTENT_MAX,
     maxHeight: '88%',
     alignSelf: 'center',
     backgroundColor: colors.paper,

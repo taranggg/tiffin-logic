@@ -4,3 +4,4 @@ export * from './useReducedMotion';
 export * from './useShake';
 export * from './useVoice';
 export { useSpeak } from './useSpeak';
+export * from './useLayout';

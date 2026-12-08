@@ -6,12 +6,14 @@ import { BowlPhoto, ErrorState, FadeIn, HeroSwoosh, Sparkle, IconButton, Loading
 import { dishPhoto, ArrowLeft, ArrowRight, Check, ListChecks, Trophy, X } from '../../constants';
 import { gramsWeight } from '../../utils';
 import { colors, font, radius, space, type } from '../../theme';
+import { useLayout } from '../../hooks';
 
 /**
  * 04b · Cook mode — one step at a time, big type, hands-free friendly.
  * Finishing marks the meal cooked in your week, so the journey moves on.
  */
 export function CookScreen({ recipeId, servings, day, slot }: { recipeId: string; servings: number; day?: number; slot?: Slot }) {
+  const { contentMax } = useLayout();
   const { back, markCooked, popTo } = useCook();
   const { notify } = useFeedback();
   const celebrate = useCelebrate();
@@ -62,7 +64,7 @@ export function CookScreen({ recipeId, servings, day, slot }: { recipeId: string
   if (done) {
     return (
       <View style={styles.root} testID="screen-cook-done">
-        <View style={styles.doneInner}>
+        <View style={[styles.doneInner, { maxWidth: contentMax - 80 }]}>
           <View style={styles.doneArt}>
             <HeroSwoosh color={colors.tealSoft} style={{ top: 0, left: -30, right: -30, bottom: 0 }} />
             <BowlPhoto source={dishPhoto({ id: recipe.id, name: recipe.name })} size={150} />
@@ -89,7 +91,7 @@ export function CookScreen({ recipeId, servings, day, slot }: { recipeId: string
 
   return (
     <View style={styles.root} testID="screen-cook">
-      <View style={styles.inner}>
+      <View style={[styles.inner, { maxWidth: contentMax }]}>
         <View style={styles.head}>
           <IconButton onPress={back} label="Stop cooking" tone="outline" size={40}>
             <X size={18} color={colors.ink} weight="bold" />
@@ -160,7 +162,7 @@ function useCook() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
-  inner: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: space.gutter, paddingTop: space.lg },
+  inner: { flex: 1, width: '100%', alignSelf: 'center', paddingHorizontal: space.gutter, paddingTop: space.lg },
   head: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.md },
   dish: { fontFamily: font.displayBold, fontSize: 17, color: colors.ink },
   stepCount: { ...type.caption, color: colors.inkSoft },
@@ -175,7 +177,7 @@ const styles = StyleSheet.create({
   ingName: { fontFamily: font.bodyMedium, fontSize: 15, color: colors.ink, flex: 1 },
   ingQty: { fontFamily: font.bodyBold, fontSize: 15, color: colors.ink, fontVariant: ['tabular-nums'] },
 
-  doneInner: { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: space.gutter, justifyContent: 'center', alignItems: 'center' },
+  doneInner: { flex: 1, width: '100%', alignSelf: 'center', paddingHorizontal: space.gutter, justifyContent: 'center', alignItems: 'center' },
   doneArt: { height: 190, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', marginBottom: space.xl },
   trophy: { position: 'absolute', bottom: 8, right: '28%', width: 48, height: 48, borderRadius: 24, backgroundColor: colors.amber, borderWidth: 3, borderColor: colors.paper, alignItems: 'center', justifyContent: 'center' },
   doneTitle: { ...type.display, textAlign: 'center' },

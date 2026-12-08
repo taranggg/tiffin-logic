@@ -8,9 +8,11 @@ import { dishPhoto, ArrowLeft, ArrowUpRight, Barbell, Check, CheckCircle, Clock,
 import { DIET_LABEL, SHORT_APPLIANCE, SLOT_LABEL, gramsWeight, rupees } from '../../utils';
 import { mealKey } from '../../logic';
 import { colors, font, radius, space, type } from '../../theme';
+import { useLayout } from '../../hooks';
 
 /** 04 · Recipe — "Make the next meal feel achievable." */
 export function RecipeScreen({ recipeId, servings, day, slot }: { recipeId: string; servings: number; day?: number; slot?: Slot }) {
+  const { contentMax } = useLayout();
   const { back, go, cooked, markCooked } = useApp();
   const { notify } = useFeedback();
   const [recipe, setRecipe] = useState<RecipeDetail | null>(null);
@@ -79,7 +81,7 @@ export function RecipeScreen({ recipeId, servings, day, slot }: { recipeId: stri
           </View>
         </View>
 
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { maxWidth: contentMax }]}>
           {error ? <ErrorState error={error} context="recipe" onRetry={load} onBack={back} /> : null}
 
 
@@ -209,7 +211,7 @@ const styles = StyleSheet.create({
   hero: { height: 260, backgroundColor: colors.paperDeep, overflow: 'hidden' },
   heroBar: { position: 'absolute', top: space.md, left: space.lg, right: space.lg, flexDirection: 'row', justifyContent: 'space-between' },
 
-  sheet: { width: '100%', maxWidth: 560, alignSelf: 'center', paddingHorizontal: space.gutter, paddingTop: space.xs, paddingBottom: space.xxl },
+  sheet: { width: '100%', alignSelf: 'center', paddingHorizontal: space.gutter, paddingTop: space.xs, paddingBottom: space.xxl },
   context: { ...type.label, color: colors.tealDark, marginBottom: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start' },
   title: { ...type.display, flexShrink: 1 },

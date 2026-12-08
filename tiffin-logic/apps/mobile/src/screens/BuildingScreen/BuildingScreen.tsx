@@ -7,6 +7,7 @@ import { daysLabel, rupees } from '../../utils';
 import { Check } from '../../constants';
 import { BUILD_STAGES, MIN_BUILD_MS, STAGE_MS, buildStage } from '../../logic';
 import { colors, font, radius, space, type } from '../../theme';
+import { useLayout } from '../../hooks';
 
 /**
  * 02b · Building your plan — the moment between answering and seeing a week.
@@ -17,6 +18,7 @@ import { colors, font, radius, space, type } from '../../theme';
  * a calm retry instead of a dead end.
  */
 export function BuildingScreen() {
+  const { contentMax } = useLayout();
   const { draft, pantry, prices, setPlan, reset, back, sampleNext, markSample } = useApp();
   const celebrate = useCelebrate();
   const { notify } = useFeedback();
@@ -92,7 +94,7 @@ export function BuildingScreen() {
     return (
       <View style={styles.root} testID="screen-building-error">
         <ErrorState error={error} context="plan" onRetry={() => setAttempt((a) => a + 1)} art={<Mascot mood="oops" size={110} />} />
-        <View style={styles.errorFoot}>
+        <View style={[styles.errorFoot, { maxWidth: contentMax - 80 }]}>
           <SecondaryButton title="Change my answers" onPress={back} tone="ink" />
         </View>
       </View>
@@ -103,7 +105,7 @@ export function BuildingScreen() {
 
   return (
     <View style={styles.root} testID="screen-building" accessibilityLiveRegion="polite">
-      <View style={styles.inner}>
+      <View style={[styles.inner, { maxWidth: contentMax - 80 }]}>
         <View style={styles.art}>
           <Mascot mood={complete ? 'cheer' : 'planning'} size={130} testID="building-mascot" />
           {!complete ? <FoodLoader size={84} /> : null}
@@ -143,7 +145,7 @@ export function BuildingScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.paper },
-  inner: { flex: 1, width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: space.gutter, justifyContent: 'center', paddingBottom: space.xxxl },
+  inner: { flex: 1, width: '100%', alignSelf: 'center', paddingHorizontal: space.gutter, justifyContent: 'center', paddingBottom: space.xxxl },
   art: { height: 210, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, marginBottom: space.lg },
   activeCore: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.white },
   title: { ...type.display, textAlign: 'center' },
@@ -157,5 +159,5 @@ const styles = StyleSheet.create({
   stageDone: { color: colors.inkSoft },
   stageActive: { color: colors.ink, fontFamily: font.bodySemi },
   slow: { ...type.caption, textAlign: 'center', marginTop: space.xl, backgroundColor: colors.amberMist, padding: space.md, borderRadius: radius.md, overflow: 'hidden' },
-  errorFoot: { paddingHorizontal: space.gutter, paddingBottom: space.xxl, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  errorFoot: { paddingHorizontal: space.gutter, paddingBottom: space.xxl, width: '100%', alignSelf: 'center' },
 });

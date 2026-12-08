@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -9,17 +10,14 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { SupabaseRequestError, type SupabaseRestClient } from '../../common/supabase/index.js';
-import type { AuthSession, AuthUser } from './auth.types.js';
+import type { AuthSession, AuthUser, VerificationRequired } from './auth.types.js';
 
 export interface SupabaseAuthOptions {
   /**
-   * MVP: create users pre-confirmed through the Admin API.
-   *
-   * Why: Supabase's built-in mailer only delivers to project team members and is
-   * limited to a couple of emails an hour, so a signup flow that depends on a
-   * confirmation email cannot work until real SMTP is configured (Resend/SES).
-   * The moment SMTP exists, set AUTH_ALLOW_UNVERIFIED_SIGNUP=false and switch
-   * signUp() to the public /auth/v1/signup endpoint — one flag, one method.
+   * true: create users pre-confirmed through the Admin API (no email needed).
+   * false: sign up through the public endpoint, which emails a confirmation
+   * code; the account works once that code is verified (POST /auth/otp/verify).
+   * Needs custom SMTP and "Confirm email" turned on in Supabase.
    */
   allowUnverifiedSignup: boolean;
 }
@@ -61,12 +59,8 @@ export class SupabaseAuthService {
   ) {}
 
   /** POST /auth/signup */
-  async signUp(email: string, password: string): Promise<AuthSession> {
-    if (!this.options.allowUnverifiedSignup) {
-      throw new BadRequestException(
-        'Email verification is required but no SMTP is configured. Set AUTH_ALLOW_UNVERIFIED_SIGNUP=true for the MVP.',
-      );
-    }
+  async signUp(email: string, password: string): Promise<AuthSession | VerificationRequired> {
+    if (!this.options.allowUnverifiedSignup) return this.signUpWithVerification(email, password);
 
     try {
       await this.client.call('/auth/v1/admin/users', {
@@ -88,6 +82,55 @@ export class SupabaseAuthService {
     return this.signIn(email, password);
   }
 
+  /** Public sign-up: Supabase emails a code (the "Confirm signup" template). */
+  private async signUpWithVerification(email: string, password: string): Promise<AuthSession | VerificationRequired> {
+    let data: Partial<SupabaseTokenResponse> & { identities?: unknown[] };
+    try {
+      ({ data } = await this.client.call<typeof data>('/auth/v1/signup', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      }));
+    } catch (err) {
+      if (isUpstreamFailure(err)) throw new ServiceUnavailableException('Accounts are unavailable right now. Please try again shortly.');
+      const status = err instanceof SupabaseRequestError ? err.status : 0;
+      const text = err instanceof SupabaseRequestError ? err.responseBody.toLowerCase() : '';
+      if (text.includes('already')) throw new ConflictException('That email is already registered. Try signing in instead.');
+      if (status === 429 || text.includes('rate limit') || text.includes('security purposes')) {
+        throw new HttpException('Please wait a minute before trying again.', HttpStatus.TOO_MANY_REQUESTS);
+      }
+      if (text.includes('password')) throw new BadRequestException('Choose a stronger password.');
+      this.logger.error(`signup failed: ${(err as Error).message}`);
+      throw new BadRequestException('Could not create that account.');
+    }
+
+    // "Confirm email" is off in Supabase: the account is live already.
+    if (data.access_token && data.refresh_token && data.user) return toSession(data as SupabaseTokenResponse);
+
+    // Supabase hides existing accounts by answering with a user that has no
+    // identities (and sends nothing). Say so, or people wait for a code forever.
+    if (Array.isArray(data.identities) && data.identities.length === 0) {
+      throw new ConflictException('That email is already registered. Try signing in instead.');
+    }
+    return { verification_required: true, email };
+  }
+
+  /** Re-sends the confirmation code of a password sign-up that was never confirmed. */
+  async resendSignupCode(email: string): Promise<{ sent: true }> {
+    try {
+      await this.client.call('/auth/v1/resend', { method: 'POST', body: JSON.stringify({ type: 'signup', email }) });
+      return { sent: true };
+    } catch (err) {
+      if (isUpstreamFailure(err)) throw new ServiceUnavailableException('Sign-in codes are unavailable right now. Please try again shortly.');
+      const status = err instanceof SupabaseRequestError ? err.status : 0;
+      const text = err instanceof SupabaseRequestError ? err.responseBody.toLowerCase() : '';
+      if (status === 429 || text.includes('rate limit') || text.includes('security purposes')) {
+        throw new HttpException('Please wait a minute before asking for another code.', HttpStatus.TOO_MANY_REQUESTS);
+      }
+      this.logger.error(`signup resend failed: ${(err as Error).message}`);
+      throw new BadRequestException('Could not send a code to that email.');
+    }
+  }
+
   /** POST /auth/signin */
   async signIn(email: string, password: string): Promise<AuthSession> {
     try {
@@ -99,6 +142,11 @@ export class SupabaseAuthService {
     } catch (err) {
       if (isUpstreamFailure(err)) throw new ServiceUnavailableException('Sign-in is unavailable right now. Please try again shortly.');
       const status = err instanceof SupabaseRequestError ? err.status : 0;
+      const text = err instanceof SupabaseRequestError ? err.responseBody.toLowerCase() : '';
+      // Right password, unconfirmed email. Only reachable with the right password, so it leaks nothing.
+      if (text.includes('not confirmed')) {
+        throw new ForbiddenException({ error: 'EmailNotConfirmed', message: 'Confirm your email first. We can send you a new code.' });
+      }
       if (status !== 400 && status !== 401) this.logger.error(`signin failed: ${(err as Error).message}`);
       // One message for every credential failure: never reveal whether the email exists.
       throw new UnauthorizedException('Wrong email or password.');

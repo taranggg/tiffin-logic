@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 const normaliseEmail = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim().toLowerCase() : value);
 
@@ -33,6 +33,11 @@ export class SendOtpDto {
   @IsEmail({}, { message: 'Enter a valid email address.' })
   @MaxLength(254)
   email!: string;
+
+  /** "signup" re-sends the confirmation code for an account made with a password. */
+  @IsOptional()
+  @IsIn(['signin', 'signup'])
+  purpose?: 'signin' | 'signup';
 }
 
 export class VerifyOtpDto {

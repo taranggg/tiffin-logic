@@ -5,10 +5,10 @@ import { validateOtp } from '../src/logic/validation';
 describe('email code validation', () => {
   it('asks for the code, and wants only digits of the right length', () => {
     expect(validateOtp('')).toMatch(/Enter the code/);
-    expect(validateOtp('1234')).toMatch(/6 digits/);
-    expect(validateOtp('12a456')).toMatch(/6 digits/);
-    expect(validateOtp('123 456')).toBeUndefined();
-    expect(validateOtp('12345678')).toBeUndefined();
+    expect(validateOtp('1234')).toMatch(/8 digits/);
+    expect(validateOtp('12a45678')).toMatch(/8 digits/);
+    expect(validateOtp('1234 5678')).toBeUndefined();
+    expect(validateOtp('123456')).toMatch(/8 digits/);
   });
 });
 

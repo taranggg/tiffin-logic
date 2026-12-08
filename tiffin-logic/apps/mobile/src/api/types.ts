@@ -107,6 +107,12 @@ export interface AuthSession {
   user: AuthUser;
 }
 
+/** Sign-up answer when the email must be confirmed with an emailed code first. */
+export interface VerificationRequired {
+  verification_required: true;
+  email: string;
+}
+
 export interface Household {
   id: string;
   owner_id: string;

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
+import { ApiError } from '../../api';
 import { useApp, useAuth, useFeedback } from '../../providers';
 import { ErrorNote, Field, MascotSays, PrimaryButton, Screen, Tap, TextLink, TopBar } from '../../components';
 import { useShake } from '../../hooks';
@@ -43,7 +44,10 @@ export function SignInScreen({ reason }: { reason?: string }) {
   const [codeStep, setCodeStep] = useState<'email' | 'code'>('email');
   const [sentTo, setSentTo] = useState('');
   const [resendIn, setResendIn] = useState(0);
+  // Shown only after a Verify attempt: the field is focused on arrival, so a blur rule nags too early.
   const [codeTouched, setCodeTouched] = useState(false);
+  // 'signup' = confirming a new password account; its code is re-sent differently.
+  const [purpose, setPurpose] = useState<'signin' | 'signup'>('signin');
   const codeError = validateOtp(code);
 
   useEffect(() => {
@@ -52,22 +56,34 @@ export function SignInScreen({ reason }: { reason?: string }) {
     return () => clearTimeout(t);
   }, [resendIn]);
 
+  /** Moves to the code step for `to`, e.g. after sign-up emailed a confirmation code. */
+  const showCodeStep = (to: string, why: 'signin' | 'signup') => {
+    setPurpose(why);
+    setSentTo(to);
+    setCode('');
+    setCodeTouched(false);
+    setMethod('code');
+    setCodeStep('code');
+    setResendIn(LIMITS.otpResendSeconds);
+  };
+
   const requestCode = async () => {
-    setTouched((t) => ({ ...t, email: true }));
-    if (emailError) {
-      shake();
-      return;
+    const onCode = codeStep === 'code';
+    // A resend goes to the address already shown; a first send uses the field.
+    const to = onCode ? sentTo : email.trim().toLowerCase();
+    if (!onCode) {
+      setTouched((t) => ({ ...t, email: true }));
+      if (emailError) {
+        shake();
+        return;
+      }
     }
-    const to = email.trim().toLowerCase();
+    const why = onCode ? purpose : 'signin';
     setBusy(true);
     setError(null);
     try {
-      await sendOtp(to);
-      setSentTo(to);
-      setCode('');
-      setCodeTouched(false);
-      setCodeStep('code');
-      setResendIn(LIMITS.otpResendSeconds);
+      await sendOtp(to, why);
+      showCodeStep(to, why);
       notify(`Code sent to ${to}`, 'success');
     } catch (e) {
       setError(e);
@@ -78,8 +94,8 @@ export function SignInScreen({ reason }: { reason?: string }) {
   };
 
   const confirmCode = async (value = code) => {
-    setCodeTouched(true);
     if (validateOtp(value)) {
+      setCodeTouched(true);
       shake();
       return;
     }
@@ -87,7 +103,12 @@ export function SignInScreen({ reason }: { reason?: string }) {
     setError(null);
     try {
       await verifyOtp(sentTo, value.replace(/\s/g, ''));
-      notify(`Welcome, ${displayName(sentTo).split(' ')[0]}`, 'success');
+      notify(
+        purpose === 'signup'
+          ? 'Email confirmed. Your plans are safe now'
+          : `Welcome, ${displayName(sentTo).split(' ')[0]}`,
+        'success',
+      );
       back();
     } catch (e) {
       setError(e);
@@ -99,14 +120,18 @@ export function SignInScreen({ reason }: { reason?: string }) {
   };
 
   const onCodeChange = (value: string) => {
-    const digits = value.replace(/\D/g, '').slice(0, 10);
+    const digits = value.replace(/\D/g, '').slice(0, LIMITS.otpLength);
     setCode(digits);
-    // Six digits is a complete code at the default length: sign in without another tap.
-    if (digits.length === 6 && !busy) void confirmCode(digits);
+    if (codeTouched) setCodeTouched(false);
+    // A complete code signs in without another tap.
+    if (digits.length === LIMITS.otpLength && !busy) void confirmCode(digits);
   };
 
   const changeEmail = () => {
     setCodeStep('email');
+    setPurpose('signin');
+    // A new account being confirmed goes back to the form it came from.
+    if (purpose === 'signup') setMethod('password');
     setCode('');
     setError(null);
   };
@@ -114,6 +139,8 @@ export function SignInScreen({ reason }: { reason?: string }) {
   const pickMethod = (next: 'password' | 'code') => {
     if (next === method) return;
     setMethod(next);
+    setCodeStep('email');
+    setPurpose('signin');
     setError(null);
   };
 
@@ -133,9 +160,14 @@ export function SignInScreen({ reason }: { reason?: string }) {
     }
     setBusy(true);
     setError(null);
+    const to = email.trim().toLowerCase();
     try {
-      if (mode === 'signin') await signIn(email.trim().toLowerCase(), password);
-      else await signUp(email.trim().toLowerCase(), password);
+      if (mode === 'signin') await signIn(to, password);
+      else if ((await signUp(to, password)) === 'verify') {
+        showCodeStep(to, 'signup');
+        notify(`We emailed a code to ${to} to confirm your account`, 'success');
+        return;
+      }
       notify(
         mode === 'signin'
           ? `Welcome back, ${displayName(email).split(' ')[0]}`
@@ -144,6 +176,17 @@ export function SignInScreen({ reason }: { reason?: string }) {
       );
       back();
     } catch (e) {
+      // Right password, email never confirmed: send a fresh code and ask for it.
+      if (mode === 'signin' && e instanceof ApiError && e.status === 403 && /confirm your email/i.test(e.message)) {
+        try {
+          await sendOtp(to, 'signup');
+          showCodeStep(to, 'signup');
+          notify(`Confirm your email first. We sent a code to ${to}`, 'success');
+          return;
+        } catch (resendError) {
+          e = resendError;
+        }
+      }
       setError(e);
       shake();
       const f = friendly(e, mode);
@@ -258,8 +301,7 @@ export function SignInScreen({ reason }: { reason?: string }) {
             label="Code from the email"
             value={code}
             onChange={onCodeChange}
-            onBlur={() => setCodeTouched(true)}
-            placeholder="123456"
+            placeholder={'12345678'.slice(0, LIMITS.otpLength)}
             keyboardType="number-pad"
             textContentType="oneTimeCode"
             autoComplete="one-time-code"
@@ -269,7 +311,7 @@ export function SignInScreen({ reason }: { reason?: string }) {
             error={codeTouched ? codeError : undefined}
             hint="Not there? Check spam or promotions."
             leading={<Password size={20} color={colors.inkSoft} />}
-            maxLength={10}
+            maxLength={LIMITS.otpLength}
             testID="otp-input"
           />
           <Tap
@@ -312,7 +354,7 @@ export function SignInScreen({ reason }: { reason?: string }) {
               value={password}
               onChange={setPassword}
               onBlur={() => setTouched((t) => ({ ...t, password: true }))}
-              placeholder={mode === 'signup' ? 'At least 6 characters' : 'Your password'}
+              placeholder={mode === 'signup' ? `At least ${LIMITS.passwordMin} characters` : 'Your password'}
               secure
               textContentType={mode === 'signup' ? 'newPassword' : 'password'}
               autoComplete={mode === 'signup' ? 'new-password' : 'password'}

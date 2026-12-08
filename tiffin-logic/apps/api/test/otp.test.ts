@@ -73,3 +73,41 @@ describe('email OTP', () => {
     });
   });
 });
+
+describe('sign-up with email verification', () => {
+  const verifying = (impl: ReturnType<typeof fakeFetch>) => {
+    const client = new SupabaseRestClient({ url: 'https://x.supabase.co', key: 'k' }, impl as unknown as typeof fetch);
+    return new SupabaseAuthService(client, { allowUnverifiedSignup: false });
+  };
+
+  it('creates the account through the public endpoint and asks for the emailed code', async () => {
+    const impl = fakeFetch(200, { id: 'u1', email: 'new@b.co', identities: [{ id: 'i1' }] });
+    await expect(verifying(impl).signUp('new@b.co', 'secret-pass')).resolves.toEqual({ verification_required: true, email: 'new@b.co' });
+    const [url, init] = impl.mock.calls[0]!;
+    expect(url).toContain('/auth/v1/signup');
+    expect(JSON.parse(String(init?.body))).toEqual({ email: 'new@b.co', password: 'secret-pass' });
+  });
+
+  it('reports an existing account instead of waiting for a code that never comes', async () => {
+    const impl = fakeFetch(200, { id: 'u1', email: 'old@b.co', identities: [] });
+    await expect(verifying(impl).signUp('old@b.co', 'secret-pass')).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('returns a session straight away when Supabase does not require confirmation', async () => {
+    const impl = fakeFetch(200, { access_token: 'a', refresh_token: 'r', expires_in: 3600, user: { id: 'u1', email: 'new@b.co' } });
+    await expect(verifying(impl).signUp('new@b.co', 'secret-pass')).resolves.toMatchObject({ access_token: 'a' });
+  });
+
+  it('re-sends a sign-up code through /resend', async () => {
+    const impl = fakeFetch(200, {});
+    await expect(verifying(impl).resendSignupCode('new@b.co')).resolves.toEqual({ sent: true });
+    const [url, init] = impl.mock.calls[0]!;
+    expect(url).toContain('/auth/v1/resend');
+    expect(JSON.parse(String(init?.body))).toEqual({ type: 'signup', email: 'new@b.co' });
+  });
+
+  it('tells a password sign-in with an unconfirmed email to confirm it', async () => {
+    const impl = fakeFetch(400, { error_code: 'email_not_confirmed', msg: 'Email not confirmed' });
+    await expect(verifying(impl).signIn('new@b.co', 'secret-pass')).rejects.toMatchObject({ status: 403 });
+  });
+});

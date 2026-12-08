@@ -42,6 +42,7 @@ export class AuthController {
   @HttpCode(200)
   @Throttle(OTP_SEND_LIMIT)
   sendOtp(@Body() dto: SendOtpDto) {
+    if (dto.purpose === 'signup') return this.service().resendSignupCode(dto.email);
     return this.service().sendEmailOtp(dto.email);
   }
 

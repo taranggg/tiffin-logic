@@ -120,8 +120,8 @@ describe('accounts', () => {
   it('only enforces length on sign up', () => {
     expect(validatePassword('', 'signin')).toMatch(/Enter your password/);
     expect(validatePassword('abc', 'signin')).toBeUndefined();
-    expect(validatePassword('abc', 'signup')).toMatch(/at least 6/);
-    expect(validatePassword('abcdef', 'signup')).toBeUndefined();
+    expect(validatePassword('abcdefg', 'signup')).toMatch(/at least 8/);
+    expect(validatePassword('abcdefgh', 'signup')).toBeUndefined();
   });
   it('scores password strength 0–3', () => {
     expect(passwordStrength('')).toBe(0);

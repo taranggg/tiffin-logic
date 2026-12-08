@@ -7,9 +7,10 @@ interface AuthState {
   /** True until the stored session has been read (avoids a sign-in flash). */
   restoring: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<void>;
+  /** 'verify' when the email must be confirmed with an emailed code before signing in. */
+  signUp: (email: string, password: string) => Promise<'signed_in' | 'verify'>;
   /** Email a one-time code; resolves once it has been sent. */
-  sendOtp: (email: string) => Promise<void>;
+  sendOtp: (email: string, purpose?: 'signin' | 'signup') => Promise<void>;
   /** Sign in (or sign up) with the emailed code. */
   verifyOtp: (email: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -103,14 +104,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signUp = useCallback(
-    async (email: string, password: string) => {
-      await adopt(await api.signUp(email, password));
+    async (email: string, password: string): Promise<'signed_in' | 'verify'> => {
+      const result = await api.signUp(email, password);
+      if ('verification_required' in result) return 'verify';
+      await adopt(result);
+      return 'signed_in';
     },
     [adopt],
   );
 
-  const sendOtp = useCallback(async (email: string) => {
-    await api.sendOtp(email);
+  const sendOtp = useCallback(async (email: string, purpose: 'signin' | 'signup' = 'signin') => {
+    await api.sendOtp(email, purpose);
   }, []);
 
   const verifyOtp = useCallback(

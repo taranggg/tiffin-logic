@@ -12,6 +12,12 @@ export interface AuthSession {
   user: AuthUser;
 }
 
+/** Sign-up result when the email must be confirmed with a code first. */
+export interface VerificationRequired {
+  verification_required: true;
+  email: string;
+}
+
 /** Shape we attach to the request once a token is verified. */
 export interface AuthedRequest {
   user?: AuthUser;

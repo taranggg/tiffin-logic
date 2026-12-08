@@ -4,6 +4,7 @@ import type {
   AiTurn,
   AuthSession,
   AuthUser,
+  VerificationRequired,
   BillingCatalog,
   BillingPeriod,
   Diet,
@@ -40,15 +41,16 @@ export const api = {
     }),
 
   // ---- Auth ----
+  /** A session, or `verification_required` when the email must be confirmed with a code first. */
   signUp: (email: string, password: string) =>
-    request<AuthSession>('/auth/signup', { method: 'POST', body: JSON.stringify({ email, password }), skipRefresh: true }),
+    request<AuthSession | VerificationRequired>('/auth/signup', { method: 'POST', body: JSON.stringify({ email, password }), skipRefresh: true }),
 
   signIn: (email: string, password: string) =>
     request<AuthSession>('/auth/signin', { method: 'POST', body: JSON.stringify({ email, password }), skipRefresh: true }),
 
-  /** Email a one-time sign-in code. */
-  sendOtp: (email: string) =>
-    request<{ sent: true }>('/auth/otp/send', { method: 'POST', body: JSON.stringify({ email }), skipRefresh: true }),
+  /** Email a one-time code: to sign in, or ("signup") to confirm a new account again. */
+  sendOtp: (email: string, purpose: 'signin' | 'signup' = 'signin') =>
+    request<{ sent: true }>('/auth/otp/send', { method: 'POST', body: JSON.stringify({ email, purpose }), skipRefresh: true }),
 
   /** Trade the emailed code for a session. New emails get an account here. */
   verifyOtp: (email: string, token: string) =>

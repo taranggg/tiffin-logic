@@ -91,7 +91,7 @@ SUPABASE_SERVICE_ROLE_KEY=<service_role secret>
 | `PORT` | no | `3001` | API port |
 | `SUPABASE_URL` | for Mode B | — | project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | for Mode B | — | **server-only** secret key; never put this in the app |
-| `AUTH_ALLOW_UNVERIFIED_SIGNUP` | no | `true` | `true` = new accounts are pre-confirmed through the Admin API, so sign-up works without email delivery. Set `false` once real SMTP is configured |
+| `AUTH_ALLOW_UNVERIFIED_SIGNUP` | no | `false` | `false` = new accounts confirm their email with an emailed code (needs custom SMTP and *Confirm email* on in Supabase). `true` = accounts are pre-confirmed through the Admin API, for setups without email delivery |
 | `AI_API_KEY` | no | unset | any OpenAI-compatible key. **Unset is a supported mode** — chat edits are answered by the deterministic intent parser with the same guardrails |
 | `AI_BASE_URL` | no | `https://api.openai.com/v1` | endpoint for the model |
 | `AI_MODEL` | no | `gpt-4o-mini` | model name |
@@ -154,18 +154,19 @@ psql "postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:
 
 Check it worked: `select count(*) from recipes;` → **222**, `select count(*) from ingredients;` → **150**.
 
-### Email sign-in codes (optional)
+### Email codes: sign-in and sign-up confirmation
 
-The sign-in screen has an **Email code** tab: people enter their email, get a 6-digit code, and the code signs them in (a new email gets an account). The API calls Supabase's `POST /auth/v1/otp` and `POST /auth/v1/verify` (`type: "email"`). Supabase creates, stores, expires **and emails** the codes. There is no mail key in this repo.
+- **Email code tab:** people enter their email, get a code, and the code signs them in (a new email gets an account).
+- **Password sign-up:** the new account must confirm its email with a code before it can sign in (`AUTH_ALLOW_UNVERIFIED_SIGNUP=false`).
 
-**Current setup: Supabase's built-in mailer.** To turn it on:
+The API calls Supabase's `/auth/v1/otp`, `/auth/v1/signup`, `/auth/v1/resend` and `/auth/v1/verify` (`type: "email"`). Supabase creates, stores, expires **and emails** the codes. There is no mail key in this repo. Supabase setup:
 
-1. **Supabase → Authentication → Emails → Templates:** put the code in **both** the *Magic Link* template (returning users) and the *Confirm signup* template (new users), e.g. `<p>Your Tiffin Logic code is <strong>{{ .Token }}</strong>.</p>`. Without `{{ .Token }}` people get a link instead of a code.
-2. Optional, under Authentication → Providers → Email: OTP length **6** (the app auto-submits at 6 digits) and expiry (e.g. 600 s).
+1. **Authentication → Emails → SMTP Settings:** custom SMTP is required, because Supabase locks the templates and only emails its own team without it. Without a domain, use a Gmail account: host `smtp.gmail.com`, port `465`, username = the Gmail address, password = a Google **App Password** (needs 2-Step Verification). Gmail caps sending at roughly 500 a day.
+2. **Authentication → Emails → Templates:** put `{{ .Token }}` in **both** *Magic link or OTP* (sign-in) and *Confirm signup* (new accounts). Without it people get a link instead of a code.
+3. **Authentication → Providers → Email:** turn **Confirm email** on, and keep **Email OTP length** equal to `LIMITS.otpLength` in `apps/mobile/src/logic/validation.ts` (currently **8**; the app auto-submits at that length).
+4. **Authentication → Rate Limits:** raise *emails sent per hour*.
 
-Limits of the built-in mailer: it **only delivers to members of your Supabase team** and sends only a few emails an hour. Anyone else gets "Email codes are not open to everyone yet. Please sign in with your password." (503), and password sign-in keeps working. That is fine for testing, not for real users.
-
-**For real users: custom SMTP (no code change).** Once you own a domain, set up [Resend](https://resend.com) for it (verify the domain's DNS records, create an API key), then in Supabase → Authentication → Emails → SMTP Settings use host `smtp.resend.com`, port `465`, username `resend`, password = the API key. Then raise *emails sent per hour* under Authentication → Rate Limits.
+**Later, with a domain:** switch SMTP to [Resend](https://resend.com) (verify the domain's DNS records, create an API key; host `smtp.resend.com`, port `465`, username `resend`, password = the API key). No code change.
 
 The API allows 5 code requests per IP every 10 minutes, and Supabase also waits about 60 s before it will send another code to the same address.
 

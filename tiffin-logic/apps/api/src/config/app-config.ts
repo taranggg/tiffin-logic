@@ -33,9 +33,9 @@ export interface AppConfig {
   rateLimit: { ttlMs: number; limit: number };
   supabase: { url: string; serviceRoleKey: string } | null;
   /**
-   * MVP signup behaviour. When true, users are created pre-confirmed via the
-   * Supabase Admin API (no SMTP needed). Flip to false once real email delivery
-   * exists — see AuthService.signUp().
+   * Signup behaviour (AUTH_ALLOW_UNVERIFIED_SIGNUP, default false). false: new
+   * accounts confirm their email with a code (needs SMTP in Supabase). true:
+   * users are created pre-confirmed via the Admin API, for setups without email.
    */
   allowUnverifiedSignup: boolean;
   /**
@@ -140,7 +140,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       limit: positiveInt(env.RATE_LIMIT_MAX, 120, 'RATE_LIMIT_MAX'),
     },
     supabase: url && key ? { url: httpUrl(url, 'SUPABASE_URL'), serviceRoleKey: key } : null,
-    allowUnverifiedSignup: (env.AUTH_ALLOW_UNVERIFIED_SIGNUP ?? 'true') !== 'false',
+    allowUnverifiedSignup: (env.AUTH_ALLOW_UNVERIFIED_SIGNUP ?? 'false') === 'true',
     ai: aiKey
       ? {
           apiKey: aiKey,

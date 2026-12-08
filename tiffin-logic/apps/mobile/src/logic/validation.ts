@@ -18,9 +18,11 @@ export const LIMITS = {
   adultsMax: 12,
   childrenMin: 0,
   childrenMax: 8,
-  passwordMin: 6,
+  passwordMin: 8,
   /** Seconds before another sign-in code may be requested. */
   otpResendSeconds: 30,
+  /** Digits in the emailed code. Mirrors Supabase: Authentication > Providers > Email > OTP length. */
+  otpLength: 8,
   chatMax: 300,
   pantryMinG: 50,
   pantryMaxG: 20_000,
@@ -158,11 +160,12 @@ export function validatePassword(password: string, mode: 'signin' | 'signup'): s
   return undefined;
 }
 
-/** Supabase's email code is 6 digits by default (configurable up to 10). */
+/** The emailed code: LIMITS.otpLength digits. */
 export function validateOtp(code: string): string | undefined {
   const digits = (code ?? '').replace(/\s/g, '');
   if (!digits) return 'Enter the code from the email.';
-  if (!/^\d{6,10}$/.test(digits)) return 'The code is the 6 digits in the email.';
+  if (!/^\d+$/.test(digits) || digits.length !== LIMITS.otpLength)
+    return `The code is the ${LIMITS.otpLength} digits in the email.`;
   return undefined;
 }
 

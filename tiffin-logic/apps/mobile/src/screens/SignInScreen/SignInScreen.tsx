@@ -160,6 +160,10 @@ export function SignInScreen({ reason }: { reason?: string }) {
 
   const byCode = method === 'code';
   const onCodeStep = byCode && codeStep === 'code';
+  /** Confirming a new password account with its emailed code (step 2 of creating one). */
+  const confirming = onCodeStep && purpose === 'signup';
+  /** Creating an account: one way only (email, password, then a code), so no method tabs. */
+  const creating = mode === 'signup' || confirming;
 
   const emailError = validateEmail(email);
   const passwordError = validatePassword(password, mode);
@@ -210,7 +214,14 @@ export function SignInScreen({ reason }: { reason?: string }) {
   };
 
   const switchMode = () => {
-    setMode(mode === 'signin' ? 'signup' : 'signin');
+    const next = mode === 'signin' ? 'signup' : 'signin';
+    setMode(next);
+    // A new account is always email and password, confirmed by a code.
+    if (next === 'signup') {
+      setMethod('password');
+      setCodeStep('email');
+      setPurpose('signin');
+    }
     setError(null);
     setTouched({ email: false, password: false });
   };
@@ -223,13 +234,15 @@ export function SignInScreen({ reason }: { reason?: string }) {
         <View style={{ gap: space.xs }}>
           <PrimaryButton
             title={
-              byCode
-                ? onCodeStep
-                  ? 'Verify and sign in'
-                  : 'Email me a code'
-                : mode === 'signin'
-                  ? 'Sign in'
-                  : 'Create account'
+              confirming
+                ? 'Verify email'
+                : byCode
+                  ? onCodeStep
+                    ? 'Verify and sign in'
+                    : 'Email me a code'
+                  : mode === 'signin'
+                    ? 'Sign in'
+                    : 'Create account'
             }
             loadingTitle={
               byCode
@@ -252,52 +265,60 @@ export function SignInScreen({ reason }: { reason?: string }) {
       <TopBar onBack={back} />
 
       <MascotSays
-        mood={error ? 'oops' : mode === 'signin' ? 'wave' : 'cheer'}
-        text={byCode || mode === 'signin' ? 'Your plans, kept.' : 'Make an account'}
+        mood={error ? 'oops' : confirming ? 'think' : mode === 'signin' ? 'wave' : 'cheer'}
+        text={confirming ? 'Check your email' : byCode || mode === 'signin' ? 'Your plans, kept.' : 'Make an account'}
         sub={
-          byCode
-            ? 'We email you a code. No password to remember, and new here works too.'
-            : mode === 'signin'
-              ? (REASON_LINE[reason ?? 'history'] ?? REASON_LINE.history)
-              : 'It takes ten seconds and keeps every week you plan.'
+          confirming
+            ? `Enter the ${LIMITS.otpLength}-digit code we sent, to confirm this email is yours.`
+            : byCode
+              ? 'We email you a code. No password to remember, and new here works too.'
+              : mode === 'signin'
+                ? (REASON_LINE[reason ?? 'history'] ?? REASON_LINE.history)
+                : 'It takes ten seconds and keeps every week you plan.'
         }
         style={styles.says}
       />
 
-      <View style={styles.perks}>
-        {PERKS.map((p) => (
-          <View key={p} style={styles.perk}>
-            <View style={styles.perkTick}>
-              <Check size={12} color={colors.ink} weight="bold" />
-            </View>
-            <Text style={styles.perkText}>{p}</Text>
-          </View>
-        ))}
-      </View>
+      {creating ? <SignUpSteps current={confirming ? 1 : 0} /> : null}
 
-      <View style={styles.methods} accessibilityRole="tablist">
-        {(
-          [
-            { key: 'password', label: 'Password', Icon: Password },
-            { key: 'code', label: 'Email code', Icon: Envelope },
-          ] as const
-        ).map(({ key, label, Icon }) => {
-          const on = method === key;
-          return (
-            <Tap
-              key={key}
-              onPress={() => pickMethod(key)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              style={[styles.method, on && styles.methodOn]}
-              testID={`method-${key}`}
-            >
-              <Icon size={18} color={on ? colors.tealDark : colors.inkSoft} weight={on ? 'fill' : 'regular'} />
-              <Text style={[styles.methodText, on && styles.methodTextOn]}>{label}</Text>
-            </Tap>
-          );
-        })}
-      </View>
+      {confirming ? null : (
+        <View style={styles.perks}>
+          {PERKS.map((p) => (
+            <View key={p} style={styles.perk}>
+              <View style={styles.perkTick}>
+                <Check size={12} color={colors.ink} weight="bold" />
+              </View>
+              <Text style={styles.perkText}>{p}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {creating ? null : (
+        <View style={styles.methods} accessibilityRole="tablist">
+          {(
+            [
+              { key: 'password', label: 'Password', Icon: Password },
+              { key: 'code', label: 'Email code', Icon: Envelope },
+            ] as const
+          ).map(({ key, label, Icon }) => {
+            const on = method === key;
+            return (
+              <Tap
+                key={key}
+                onPress={() => pickMethod(key)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                style={[styles.method, on && styles.methodOn]}
+                testID={`method-${key}`}
+              >
+                <Icon size={18} color={on ? colors.tealDark : colors.inkSoft} weight={on ? 'fill' : 'regular'} />
+                <Text style={[styles.methodText, on && styles.methodTextOn]}>{label}</Text>
+              </Tap>
+            );
+          })}
+        </View>
+      )}
 
       {error ? <ErrorNote error={error} context={byCode ? 'otp' : mode} /> : null}
 
@@ -397,6 +418,12 @@ export function SignInScreen({ reason }: { reason?: string }) {
               <Text style={styles.meterText}>{['', 'Weak', 'Okay', 'Strong'][strength]}</Text>
             </View>
           ) : null}
+          {!byCode && mode === 'signup' ? (
+            <View style={styles.codeNote} testID="signup-code-note">
+              <Envelope size={18} color={colors.tealDark} weight="duotone" />
+              <Text style={styles.codeNoteText}>We will email you a code to confirm it is you.</Text>
+            </View>
+          ) : null}
         </Animated.View>
       )}
 
@@ -412,7 +439,73 @@ export function SignInScreen({ reason }: { reason?: string }) {
   );
 }
 
+const SIGNUP_STEPS = ['Account', 'Verify email', 'Your profile'];
+
+/** "1 Account, 2 Verify email, 3 Your profile": where you are in making an account. */
+function SignUpSteps({ current }: { current: number }) {
+  return (
+    <View
+      style={styles.steps}
+      accessibilityRole="progressbar"
+      accessibilityLabel={`Step ${current + 1} of ${SIGNUP_STEPS.length}: ${SIGNUP_STEPS[current]}`}
+      testID="signup-steps"
+    >
+      {SIGNUP_STEPS.map((label, i) => {
+        const done = i < current;
+        const on = i === current;
+        return (
+          <React.Fragment key={label}>
+            {i > 0 ? <View style={[styles.stepLine, i <= current && styles.stepLineDone]} /> : null}
+            <View style={styles.step}>
+              <View style={[styles.stepDot, done && styles.stepDotDone, on && styles.stepDotOn]}>
+                {done ? (
+                  <Check size={12} color={colors.white} weight="bold" />
+                ) : (
+                  <Text style={[styles.stepNum, on && styles.stepNumOn]}>{i + 1}</Text>
+                )}
+              </View>
+              <Text style={[styles.stepLabel, (on || done) && styles.stepLabelOn]} numberOfLines={1}>
+                {label}
+              </Text>
+            </View>
+          </React.Fragment>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  steps: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: space.lg },
+  step: { alignItems: 'center', gap: 4, width: 84 },
+  stepLine: { flex: 1, height: 2, marginTop: 12, backgroundColor: colors.line, borderRadius: 1 },
+  stepLineDone: { backgroundColor: colors.teal },
+  stepDot: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1.8,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepDotOn: { borderColor: colors.red, backgroundColor: colors.red },
+  stepDotDone: { borderColor: colors.teal, backgroundColor: colors.teal },
+  stepNum: { fontFamily: font.bodyBold, fontSize: 13, color: colors.inkSoft },
+  stepNumOn: { color: colors.white },
+  stepLabel: { fontFamily: font.bodyMedium, fontSize: 12.5, color: colors.inkSoft },
+  stepLabelOn: { fontFamily: font.bodySemi, color: colors.ink },
+  codeNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    backgroundColor: colors.tealMist,
+    borderRadius: radius.md,
+    paddingHorizontal: space.md,
+    paddingVertical: 10,
+  },
+  codeNoteText: { flex: 1, fontFamily: font.bodyMedium, fontSize: 14, color: colors.ink },
   says: { marginBottom: space.lg },
   perks: {
     gap: 6,

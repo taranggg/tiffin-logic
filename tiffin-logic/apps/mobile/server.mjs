@@ -15,7 +15,7 @@ const PORT = Number(process.env.PORT ?? 4000);
 const API_PORT = Number(process.env.API_PORT ?? 3001);
 const ROOT = join(process.cwd(), 'web-build');
 
-const API_PREFIXES = ['/plans', '/recipes', '/ingredients', '/health', '/auth', '/households', '/ai', '/pantry'];
+const API_PREFIXES = ['/plans', '/recipes', '/ingredients', '/health', '/auth', '/households', '/ai', '/pantry', '/grocery', '/billing'];
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',

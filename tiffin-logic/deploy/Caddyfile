@@ -1,0 +1,29 @@
+# Tiffin Logic: one domain serves the web app and the API.
+# Caddy gets and renews the HTTPS certificate on its own (Let's Encrypt).
+# __DOMAIN__ is filled in by deploy/setup-server.sh and deploy/deploy.sh.
+
+__DOMAIN__ {
+	encode zstd gzip
+
+	# API routes go to NestJS. Keep in step with the @Controller() prefixes in
+	# apps/api/src and with API_PREFIXES in apps/mobile/server.mjs.
+	@api path /health /health/* /auth /auth/* /plans /plans/* /recipes /recipes/* /ingredients /ingredients/* /households /households/* /ai /ai/* /pantry /pantry/* /grocery /grocery/* /billing /billing/*
+	handle @api {
+		reverse_proxy 127.0.0.1:3001
+	}
+
+	# Everything else is the exported Expo web build (a single-page app).
+	handle {
+		root * /srv/tiffin-logic/web
+
+		# Hashed bundles never change, so browsers may cache them for a year.
+		@hashed path /_expo/static/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+
+		# App routes (no file extension) fall back to index.html. A missing file
+		# with an extension (a stale asset) stays a 404, as in server.mjs.
+		@route not path *.*
+		try_files @route {path} /index.html
+		file_server
+	}
+}

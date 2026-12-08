@@ -10,6 +10,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.tiffinlogic.app",
       "adaptiveIcon": {
         "backgroundColor": "#E71D36",
         "foregroundImage": "./assets/android-icon-foreground.png",

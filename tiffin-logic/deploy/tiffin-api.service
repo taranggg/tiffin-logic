@@ -1,0 +1,26 @@
+# systemd unit for the Tiffin Logic API. Installed by deploy/setup-server.sh;
+# __USER__ is replaced with the server's login user.
+[Unit]
+Description=Tiffin Logic API (NestJS)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=/srv/tiffin-logic/app/apps/api
+# Secrets live here (chmod 600), never in the repo.
+EnvironmentFile=/etc/tiffin-logic/api.env
+ExecStart=/usr/bin/node dist/main
+Restart=always
+RestartSec=5
+# main.ts finishes in-flight requests on SIGTERM.
+KillSignal=SIGTERM
+TimeoutStopSec=20
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

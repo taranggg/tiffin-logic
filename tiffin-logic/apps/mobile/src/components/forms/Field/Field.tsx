@@ -43,8 +43,8 @@ export function Field({
   leading?: React.ReactNode;
   maxLength?: number;
   returnKeyType?: 'done' | 'next' | 'go' | 'send';
-  textContentType?: 'emailAddress' | 'password' | 'newPassword';
-  autoComplete?: 'email' | 'password' | 'new-password' | 'off';
+  textContentType?: 'emailAddress' | 'password' | 'newPassword' | 'oneTimeCode';
+  autoComplete?: 'email' | 'password' | 'new-password' | 'one-time-code' | 'off';
   testID?: string;
   editable?: boolean;
 }) {

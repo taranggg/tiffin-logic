@@ -8,6 +8,10 @@ interface AuthState {
   restoring: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
+  /** Email a one-time code; resolves once it has been sent. */
+  sendOtp: (email: string) => Promise<void>;
+  /** Sign in (or sign up) with the emailed code. */
+  verifyOtp: (email: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -105,9 +109,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [adopt],
   );
 
+  const sendOtp = useCallback(async (email: string) => {
+    await api.sendOtp(email);
+  }, []);
+
+  const verifyOtp = useCallback(
+    async (email: string, code: string) => {
+      await adopt(await api.verifyOtp(email, code));
+    },
+    [adopt],
+  );
+
   const value = useMemo(
-    () => ({ user, restoring, signIn, signUp, signOut: drop }),
-    [user, restoring, signIn, signUp, drop],
+    () => ({ user, restoring, signIn, signUp, sendOtp, verifyOtp, signOut: drop }),
+    [user, restoring, signIn, signUp, sendOtp, verifyOtp, drop],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

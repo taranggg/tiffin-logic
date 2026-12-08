@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -100,6 +102,55 @@ export class SupabaseAuthService {
       if (status !== 400 && status !== 401) this.logger.error(`signin failed: ${(err as Error).message}`);
       // One message for every credential failure: never reveal whether the email exists.
       throw new UnauthorizedException('Wrong email or password.');
+    }
+  }
+
+  /**
+   * POST /auth/otp/send — Supabase generates, stores and expires the code and
+   * emails it through the project's SMTP (Resend). The email template must
+   * contain {{ .Token }} or people get a link instead of a code. New emails get
+   * an account on first verify.
+   */
+  async sendEmailOtp(email: string): Promise<{ sent: true }> {
+    try {
+      await this.client.call('/auth/v1/otp', {
+        method: 'POST',
+        body: JSON.stringify({ email, create_user: true }),
+      });
+      return { sent: true };
+    } catch (err) {
+      if (isUpstreamFailure(err)) throw new ServiceUnavailableException('Sign-in codes are unavailable right now. Please try again shortly.');
+      const status = err instanceof SupabaseRequestError ? err.status : 0;
+      const text = err instanceof SupabaseRequestError ? err.responseBody.toLowerCase() : '';
+      if (status === 429 || text.includes('rate limit') || text.includes('security purposes')) {
+        throw new HttpException('Please wait a minute before asking for another code.', HttpStatus.TOO_MANY_REQUESTS);
+      }
+      // Supabase's built-in mailer only delivers to the project's team members.
+      if (text.includes('not authorized')) {
+        throw new ServiceUnavailableException('Email codes are not open to everyone yet. Please sign in with your password.');
+      }
+      if (text.includes('sending') || text.includes('smtp') || text.includes('signups not allowed')) {
+        this.logger.error(`email otp not configured: ${(err as Error).message}`);
+        throw new ServiceUnavailableException('We could not email a code right now. Please sign in with your password.');
+      }
+      this.logger.error(`otp send failed: ${(err as Error).message}`);
+      throw new BadRequestException('Could not send a code to that email.');
+    }
+  }
+
+  /** POST /auth/otp/verify — trades an emailed code for a session. */
+  async verifyEmailOtp(email: string, token: string): Promise<AuthSession> {
+    try {
+      const { data } = await this.client.call<SupabaseTokenResponse>('/auth/v1/verify', {
+        method: 'POST',
+        body: JSON.stringify({ email, token, type: 'email' }),
+      });
+      return toSession(data);
+    } catch (err) {
+      if (isUpstreamFailure(err)) throw new ServiceUnavailableException('Sign-in is unavailable right now. Please try again shortly.');
+      const status = err instanceof SupabaseRequestError ? err.status : 0;
+      if (status !== 400 && status !== 401 && status !== 403) this.logger.error(`otp verify failed: ${(err as Error).message}`);
+      throw new UnauthorizedException('That code is wrong or has expired.');
     }
   }
 

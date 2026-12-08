@@ -6,7 +6,7 @@
  * makes sense. Pure — unit-tested in tests/errors.test.ts.
  */
 
-export type ErrorContext = 'signin' | 'signup' | 'plan' | 'swap' | 'chat' | 'pantry' | 'household' | 'recipe' | 'history' | 'generic';
+export type ErrorContext = 'signin' | 'signup' | 'otp' | 'plan' | 'swap' | 'chat' | 'pantry' | 'household' | 'recipe' | 'history' | 'generic';
 
 export interface Friendly {
   title: string;
@@ -49,6 +49,9 @@ export function friendly(error: unknown, context: ErrorContext = 'generic'): Fri
     };
   }
   if (status === 401) {
+    if (context === 'otp') {
+      return { kind: 'auth', title: 'That code did not work', message: 'It may be mistyped or expired. Check your email, or send a new code.', retry: false };
+    }
     if (context === 'signin') {
       return { kind: 'auth', title: 'Those details did not match', message: 'Check your email and password, then try again.', retry: false };
     }
@@ -70,8 +73,8 @@ export function friendly(error: unknown, context: ErrorContext = 'generic'): Fri
   if (status === 429) {
     return {
       kind: 'limit',
-      title: 'Daily limit reached',
-      message: context === 'chat' ? 'You have used today\'s plan changes. They reset tomorrow, and your plan is unchanged.' : 'Too many tries. Wait a minute and try again.',
+      title: context === 'otp' ? 'Please wait a moment' : 'Daily limit reached',
+      message: context === 'otp' ? 'Too many codes asked for. Wait a minute, then send a new one.' : context === 'chat' ? 'You have used today\'s plan changes. They reset tomorrow, and your plan is unchanged.' : 'Too many tries. Wait a minute and try again.',
       retry: false,
     };
   }

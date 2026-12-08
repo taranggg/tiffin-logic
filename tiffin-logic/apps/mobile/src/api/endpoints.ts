@@ -46,6 +46,14 @@ export const api = {
   signIn: (email: string, password: string) =>
     request<AuthSession>('/auth/signin', { method: 'POST', body: JSON.stringify({ email, password }), skipRefresh: true }),
 
+  /** Email a one-time sign-in code. */
+  sendOtp: (email: string) =>
+    request<{ sent: true }>('/auth/otp/send', { method: 'POST', body: JSON.stringify({ email }), skipRefresh: true }),
+
+  /** Trade the emailed code for a session. New emails get an account here. */
+  verifyOtp: (email: string, token: string) =>
+    request<AuthSession>('/auth/otp/verify', { method: 'POST', body: JSON.stringify({ email, token }), skipRefresh: true }),
+
   /** Trade a refresh token for a new session. Never retried on 401 itself. */
   refresh: (refreshToken: string) =>
     request<AuthSession>('/auth/refresh', {

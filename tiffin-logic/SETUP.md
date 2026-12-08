@@ -154,6 +154,21 @@ psql "postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:
 
 Check it worked: `select count(*) from recipes;` → **222**, `select count(*) from ingredients;` → **150**.
 
+### Email sign-in codes (optional)
+
+The sign-in screen has an **Email code** tab: people enter their email, get a 6-digit code, and the code signs them in (a new email gets an account). The API calls Supabase's `POST /auth/v1/otp` and `POST /auth/v1/verify` (`type: "email"`). Supabase creates, stores, expires **and emails** the codes. There is no mail key in this repo.
+
+**Current setup: Supabase's built-in mailer.** To turn it on:
+
+1. **Supabase → Authentication → Emails → Templates:** put the code in **both** the *Magic Link* template (returning users) and the *Confirm signup* template (new users), e.g. `<p>Your Tiffin Logic code is <strong>{{ .Token }}</strong>.</p>`. Without `{{ .Token }}` people get a link instead of a code.
+2. Optional, under Authentication → Providers → Email: OTP length **6** (the app auto-submits at 6 digits) and expiry (e.g. 600 s).
+
+Limits of the built-in mailer: it **only delivers to members of your Supabase team** and sends only a few emails an hour. Anyone else gets "Email codes are not open to everyone yet. Please sign in with your password." (503), and password sign-in keeps working. That is fine for testing, not for real users.
+
+**For real users: custom SMTP (no code change).** Once you own a domain, set up [Resend](https://resend.com) for it (verify the domain's DNS records, create an API key), then in Supabase → Authentication → Emails → SMTP Settings use host `smtp.resend.com`, port `465`, username `resend`, password = the API key. Then raise *emails sent per hour* under Authentication → Rate Limits.
+
+The API allows 5 code requests per IP every 10 minutes, and Supabase also waits about 60 s before it will send another code to the same address.
+
 ---
 
 ## 4. Start the API

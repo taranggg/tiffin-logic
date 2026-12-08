@@ -19,6 +19,8 @@ export const LIMITS = {
   childrenMin: 0,
   childrenMax: 8,
   passwordMin: 6,
+  /** Seconds before another sign-in code may be requested. */
+  otpResendSeconds: 30,
   chatMax: 300,
   pantryMinG: 50,
   pantryMaxG: 20_000,
@@ -153,6 +155,14 @@ export function validatePassword(password: string, mode: 'signin' | 'signup'): s
   if (mode === 'signup' && password.length < LIMITS.passwordMin) {
     return `Use at least ${LIMITS.passwordMin} characters.`;
   }
+  return undefined;
+}
+
+/** Supabase's email code is 6 digits by default (configurable up to 10). */
+export function validateOtp(code: string): string | undefined {
+  const digits = (code ?? '').replace(/\s/g, '');
+  if (!digits) return 'Enter the code from the email.';
+  if (!/^\d{6,10}$/.test(digits)) return 'The code is the 6 digits in the email.';
   return undefined;
 }
 
